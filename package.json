@@ -19,15 +19,15 @@
     "clean": "rm -rf node_modules frontend/node_modules backend/node_modules"
   },
   "devDependencies": {
-    "concurrently": "^10.0.5",
-    "eslint": "^10.11.0",
     "@typescript/native": "npm:typescript@^7.0.2",
+    "concurrently": "^10.0.7",
+    "eslint": "^10.15.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
   "engines": {
     "node": ">=22.22.3 <23"
   },
-  "packageManager": "pnpm@12.4.1",
+  "packageManager": "pnpm@12.23.0",
   "dependencies": {
     "react-icons": "^5.7.0"
   }
