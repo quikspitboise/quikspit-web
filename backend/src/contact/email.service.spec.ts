@@ -1,26 +1,27 @@
+import type { MockedFunction } from 'vitest';
 import * as nodemailer from 'nodemailer';
 import { ConfigService } from '@nestjs/config';
 import { EmailService } from './email.service';
 
-jest.mock('nodemailer', () => ({
-  createTransport: jest.fn(),
+vi.mock('nodemailer', () => ({
+  createTransport: vi.fn(),
 }));
 
 describe('EmailService', () => {
-  const createTransportMock = nodemailer.createTransport as jest.MockedFunction<
+  const createTransportMock = nodemailer.createTransport as MockedFunction<
     typeof nodemailer.createTransport
   >;
-  const sendMailMock = jest.fn();
+  const sendMailMock = vi.fn();
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     createTransportMock.mockReturnValue({ sendMail: sendMailMock } as any);
     sendMailMock.mockResolvedValue({ messageId: 'message-1' });
   });
 
   it('attaches the validated in-memory buffer instead of a persistent local path', async () => {
     const configService = {
-      get: jest.fn(
+      get: vi.fn(
         (key: string) =>
           ({
             SMTP_HOST: 'smtp.example.com',

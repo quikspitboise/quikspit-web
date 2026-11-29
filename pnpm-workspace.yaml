@@ -18,27 +18,19 @@ overrides:
   'dompurify@^3.0.0': ^3.4.17
   'js-yaml@^4.0.0': ^4.3.2
   'ajv@^8.0.0': ^8.20.0
-  '@nestjs/platform-express>multer': ^2.5.0
   'body-parser@^2.0.0': ^2.4.0
   'zod@^4.0.0': ^4.6.6
-  # Istanbul only uses load(); YAML 4 removes argparse 1 and vulnerable sprintf-js.
-  '@istanbuljs/load-nyc-config>js-yaml': 4.3.2
   'source-map-js@^1.2.1': 1.2.2
   'proxy-addr@^2.0.7': 2.0.8
   sharp: 0.35.5
   'concurrently>shell-quote': 1.12.0
-  'handlebars@^4.7.9': 4.7.10
   # The patched Next lint helper uses glob instead of the vulnerable braces chain.
   '@next/eslint-plugin-next@16.4.6>fast-glob': '-'
-  'path-to-regexp@^6.0.0': ^6.3.0
-  'undici@^5.0.0': ^5.29.0
-  # GHSA-3g3m-2fjr-6pw4 / GHSA-g3hv-75wg-m249: jest and ESLint tooling still resolve the
-  # unpatched glob 10/13 and minimatch 9/10 lines; their glob.sync/Minimatch usage is unchanged.
-  'glob@>=9.0.0 <14.0.2': ^14.0.6
+  # GHSA-g3hv-75wg-m249: ESLint's config-array still resolves minimatch 10; its Minimatch usage is unchanged in 11.
   'minimatch@>=7.0.0 <11.0.1': ^11.0.9
 auditConfig:
   ignoreGhsas:
-    # deepmerge has no patched release; reachable only via backend jest (dev-only), low severity.
+    # deepmerge has no patched release; reachable only via @nestjs/cli's type checker (dev-only), low severity.
     - GHSA-gcqx-w48m-w2h4
 packageExtensions:
   '@next/eslint-plugin-next@16.4.6':
@@ -56,19 +48,7 @@ allowBuilds:
 updateConfig:
   ignoreDependencies:
     - '@types/node' # Match the Node 22 runtime pinned in engines, CI and the Nix shell.
-    - '@nestjs/config' # v12 is ESM-only; this CommonJS backend would require a broad ESM module/import conversion.
-    - '@nestjs/typeorm' # v12 is ESM-only; this CommonJS backend would require a broad ESM module/import conversion.
-    - '@nestjs/common' # v12 is ESM-only: Jest cannot load it and tsc rejects CJS imports of it; stay on v11 until the backend moves to ESM.
-    - '@nestjs/core' # v12 is ESM-only: Jest cannot load it and tsc rejects CJS imports of it; stay on v11 until the backend moves to ESM.
-    - '@nestjs/platform-express' # v12 is ESM-only: Jest cannot load it and tsc rejects CJS imports of it; stay on v11 until the backend moves to ESM.
-    - '@nestjs/testing' # v12 is ESM-only: Jest cannot load it and tsc rejects CJS imports of it; stay on v11 until the backend moves to ESM.
 minimumReleaseAgeExclude:
-  # Security fix published within the normal seven-day release age.
-  - 'handlebars@4.7.10'
-  - '@nestjs/common@11.2.3'
-  - '@nestjs/core@11.2.3'
-  - '@nestjs/platform-express@11.2.3'
-  - '@nestjs/testing@11.2.3'
   - '@types/node@22.20.2'
   - '@types/react@19.3.0'
   - '@types/react-dom@19.3.0'

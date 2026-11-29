@@ -7,13 +7,13 @@ describe('ContactController', () => {
   let controller: ContactController;
 
   const contactServiceMock = {
-    saveContactForm: jest.fn(),
-    sendContactEmail: jest.fn(),
+    saveContactForm: vi.fn(),
+    sendContactEmail: vi.fn(),
   };
 
   const loggerMock = {
-    log: jest.fn(),
-    error: jest.fn(),
+    log: vi.fn(),
+    error: vi.fn(),
   };
 
   beforeEach(async () => {

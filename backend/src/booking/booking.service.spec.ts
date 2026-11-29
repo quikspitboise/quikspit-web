@@ -6,7 +6,7 @@ describe('BookingService', () => {
   let service: BookingService;
 
   const loggerMock = {
-    log: jest.fn(),
+    log: vi.fn(),
   };
 
   beforeEach(async () => {

@@ -31,10 +31,10 @@ describe('content administration over HTTP and PostgreSQL', () => {
     ]),
   );
   const logger = {
-    log: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    debug: jest.fn(),
+    log: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
   };
   const documentUrl = (key: string) => `/api/content/admin/documents/${key}`;
   const adminGet = (path: string) =>
@@ -76,17 +76,18 @@ describe('content administration over HTTP and PostgreSQL', () => {
     // Stub the Clerk authentication method and logging. Real admin guards,
     // middleware, validation, SQL transactions, migrations and production
     // PostgreSQL throttler storage run with the app's 60/minute default.
-    jest
-      .spyOn(module.get(AuthService), 'authenticateClerkRequest')
-      .mockImplementation(async (req) => {
-        const token = module.get(AuthService).getBearerToken(req);
-        if (!['admin-token', 'member-token'].includes(token!))
-          throw new UnauthorizedException();
-        return {
-          userId: token === 'admin-token' ? 'content-admin' : 'content-member',
-          sessionId: 'session-content',
-        };
-      });
+    vi.spyOn(
+      module.get(AuthService),
+      'authenticateClerkRequest',
+    ).mockImplementation(async (req) => {
+      const token = module.get(AuthService).getBearerToken(req);
+      if (!['admin-token', 'member-token'].includes(token!))
+        throw new UnauthorizedException();
+      return {
+        userId: token === 'admin-token' ? 'content-admin' : 'content-member',
+        sessionId: 'session-content',
+      };
+    });
     content = module.get(ContentService);
     app = module.createNestApplication({ logger: false });
     configureMiddleware(app, logger as unknown as LoggerService, [
@@ -104,7 +105,7 @@ describe('content administration over HTTP and PostgreSQL', () => {
   afterAll(async () => {
     await app?.close();
     await context?.close();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     for (const [name, value] of previousEnv) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;

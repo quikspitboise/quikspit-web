@@ -18,7 +18,7 @@ These same build scripts run in GitHub Actions and both Vercel projects.
 ## Compatibility package
 
 TypeScript 7 has no JavaScript compiler API. ESLint's TypeScript parser, Nest's
-compiler, ts-jest, ts-node, and the frontend unit tests still use that API. All
+compiler, ts-node, and the frontend unit tests still use that API. All
 three workspace manifests therefore follow Microsoft's
 [side-by-side installation](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/):
 
@@ -33,11 +33,16 @@ with version 7 until these API consumers support the native compiler.
 
 ## Backend module configuration
 
-The backend uses `Node16` for both module output and resolution. Its package is
-CommonJS, so Nest's output remains CommonJS with decorator metadata for dependency
-injection and TypeORM. This replaces TypeScript 7's removed `node10` resolution
-and `baseUrl` options. `isolatedModules` supports ts-jest's Node16 transformation;
-the separate TypeScript 7 check validates the complete application and test code.
+The backend uses `nodenext` for both module output and resolution, matching Nest
+12's CommonJS template. Its package is CommonJS, so Nest's output remains CommonJS
+with decorator metadata for dependency injection and TypeORM. Nest 12 publishes
+ESM-only packages; the compiled backend loads them through Node 22's
+`require(esm)`, and `nodenext` lets TypeScript type-check those imports.
+
+Backend tests run on Vitest, as in Nest 12's ESM template. Jest can only load
+ESM packages from CommonJS tests on Node 24.9 or later. Vite 8 compiles the tests
+with decorator metadata from `tsconfig.json`; the separate TypeScript 7 check
+validates the complete application and test code.
 
 Migration commands preload `ts-node/register` through Node instead of launching
 the TypeORM JavaScript CLI through `ts-node`. This keeps the TypeScript data source

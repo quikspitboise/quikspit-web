@@ -3,13 +3,13 @@ import { StripeWebhookController } from './stripe-webhook.controller';
 
 describe('StripeWebhookController', () => {
   const loggerMock = {
-    error: jest.fn(),
-    log: jest.fn(),
-    warn: jest.fn(),
+    error: vi.fn(),
+    log: vi.fn(),
+    warn: vi.fn(),
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     process.env.STRIPE_SECRET_KEY = 'sk_test_local';
     process.env.STRIPE_WEBHOOK_SECRET = 'whsec_local';
   });
@@ -23,15 +23,16 @@ describe('StripeWebhookController', () => {
     const controller = new StripeWebhookController(loggerMock as any);
     (controller as any).stripe = {
       webhooks: {
-        constructEvent: jest.fn().mockReturnValue({
+        constructEvent: vi.fn().mockReturnValue({
           type: 'payment_intent.succeeded',
           data: { object: { id: 'pi_local', metadata: {} } },
         }),
       },
     };
-    jest
-      .spyOn(controller as any, 'handlePaymentIntentSucceeded')
-      .mockRejectedValue(new Error('local handler failure'));
+    vi.spyOn(
+      controller as any,
+      'handlePaymentIntentSucceeded',
+    ).mockRejectedValue(new Error('local handler failure'));
 
     await expect(
       controller.handleWebhook(

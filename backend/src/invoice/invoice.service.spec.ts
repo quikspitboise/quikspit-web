@@ -2,16 +2,16 @@ import { InvoiceService } from './invoice.service';
 
 describe('InvoiceService', () => {
   const loggerMock = {
-    error: jest.fn(),
-    log: jest.fn(),
-    warn: jest.fn(),
+    error: vi.fn(),
+    log: vi.fn(),
+    warn: vi.fn(),
   };
   const smsServiceMock = {
-    sendInvoiceLink: jest.fn(),
+    sendInvoiceLink: vi.fn(),
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     process.env.STRIPE_SECRET_KEY = 'sk_test_local';
   });
 
@@ -24,14 +24,14 @@ describe('InvoiceService', () => {
       loggerMock as any,
       smsServiceMock as any,
     );
-    const finalizeInvoiceMock = jest
+    const finalizeInvoiceMock = vi
       .fn()
       .mockRejectedValue(new Error('Stripe finalization failed'));
-    const sendInvoiceMock = jest.fn();
+    const sendInvoiceMock = vi.fn();
 
     (service as any).stripe = {
       invoices: {
-        retrieve: jest.fn().mockResolvedValue({
+        retrieve: vi.fn().mockResolvedValue({
           id: 'in_local',
           customer: 'cus_local',
         }),

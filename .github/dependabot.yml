@@ -49,9 +49,9 @@ updates:
           - "@nestjs/*"
       testing:
         patterns:
-          - "jest"
-          - "@types/jest"
-          - "ts-jest"
+          - "vitest"
+          - "@vitest/*"
+          - "vite"
           - "supertest"
           - "@types/supertest"
       lint-format:
@@ -64,7 +64,6 @@ updates:
         patterns:
           - "@types/*"
         exclude-patterns:
-          - "@types/jest"
           - "@types/supertest"
           - "@types/react"
           - "@types/react-dom"

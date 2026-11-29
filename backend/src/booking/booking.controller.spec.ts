@@ -8,19 +8,19 @@ describe('BookingController', () => {
   let controller: BookingController;
 
   const bookingServiceMock = {
-    getAllBookings: jest.fn(),
-    createBooking: jest.fn(),
-    processStripePayment: jest.fn(),
+    getAllBookings: vi.fn(),
+    createBooking: vi.fn(),
+    processStripePayment: vi.fn(),
   };
 
   const loggerMock = {
-    log: jest.fn(),
-    debug: jest.fn(),
-    error: jest.fn(),
+    log: vi.fn(),
+    debug: vi.fn(),
+    error: vi.fn(),
   };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
       imports: [AuthModule],

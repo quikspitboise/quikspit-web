@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ConfigService } from '@nestjs/config';
 import { LoggerService } from '../common/logger.service';
 import { ReviewsService } from './reviews.service';
@@ -6,16 +7,16 @@ const OVERALL_TIMEOUT_MS = 25000;
 
 describe('ReviewsService', () => {
   const originalFetch = global.fetch;
-  let fetchMock: jest.Mock;
+  let fetchMock: Mock;
 
   beforeEach(() => {
-    fetchMock = jest.fn();
+    fetchMock = vi.fn();
     global.fetch = fetchMock as unknown as typeof fetch;
   });
 
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     global.fetch = originalFetch;
   });
 
@@ -29,20 +30,20 @@ describe('ReviewsService', () => {
       ...configOverrides,
     };
     const config = {
-      get: jest.fn((key: string) => configValues[key]),
+      get: vi.fn((key: string) => configValues[key]),
     } as unknown as ConfigService;
     const logger = {
-      debug: jest.fn(),
-      error: jest.fn(),
-      log: jest.fn(),
-      warn: jest.fn(),
+      debug: vi.fn(),
+      error: vi.fn(),
+      log: vi.fn(),
+      warn: vi.fn(),
     } as unknown as LoggerService;
 
     return new ReviewsService(config, logger);
   }
 
   it('aborts a hanging cold refresh at the shared deadline and stops lookup retries', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const service = createService({ GOOGLE_PLACE_ID: undefined });
 
     fetchMock.mockImplementation(
@@ -61,7 +62,7 @@ describe('ReviewsService', () => {
     );
 
     const refresh = service.getReviews();
-    await jest.advanceTimersByTimeAsync(OVERALL_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(OVERALL_TIMEOUT_MS);
 
     await expect(refresh).resolves.toBeNull();
 
@@ -69,12 +70,12 @@ describe('ReviewsService', () => {
     expect(requestsAtDeadline).toBeGreaterThan(0);
     expect(requestsAtDeadline).toBeLessThan(7);
 
-    await jest.advanceTimersByTimeAsync(OVERALL_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(OVERALL_TIMEOUT_MS);
     expect(fetchMock).toHaveBeenCalledTimes(requestsAtDeadline);
     for (const [, options] of fetchMock.mock.calls) {
       expect((options as RequestInit).signal?.aborted).toBe(true);
     }
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('coalesces concurrent cold refreshes into one details request', async () => {

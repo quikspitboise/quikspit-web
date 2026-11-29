@@ -9,20 +9,20 @@ describe('ContactService', () => {
   let service: ContactService;
 
   const emailServiceMock = {
-    sendContactNotification: jest.fn(),
+    sendContactNotification: vi.fn(),
   };
 
   const configServiceMock = {
-    get: jest.fn(),
+    get: vi.fn(),
   };
 
   const loggerMock = {
-    log: jest.fn(),
-    warn: jest.fn(),
+    log: vi.fn(),
+    warn: vi.fn(),
   };
 
   const cloudinaryServiceMock = {
-    uploadBuffer: jest.fn(),
+    uploadBuffer: vi.fn(),
   };
 
   beforeEach(async () => {

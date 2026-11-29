@@ -8,19 +8,19 @@ import { AuthModule } from '../auth/auth.module';
 
 describe('InvoiceController', () => {
   const invoiceServiceMock = {
-    isAvailable: jest.fn().mockReturnValue(true),
-    getConfig: jest.fn().mockReturnValue({}),
-    getInvoice: jest.fn(),
-    sendInvoice: jest.fn(),
-    createInvoice: jest.fn(),
+    isAvailable: vi.fn().mockReturnValue(true),
+    getConfig: vi.fn().mockReturnValue({}),
+    getInvoice: vi.fn(),
+    sendInvoice: vi.fn(),
+    createInvoice: vi.fn(),
   };
 
   const loggerMock = {
-    log: jest.fn(),
+    log: vi.fn(),
   };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     await Test.createTestingModule({
       imports: [AuthModule],

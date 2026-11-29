@@ -3,29 +3,29 @@ import { GalleryAssetType } from './entities/gallery-item.entity';
 
 describe('GalleryService', () => {
   const repositoryMock = {
-    count: jest.fn(),
-    create: jest.fn((entity) => entity),
-    createQueryBuilder: jest.fn(),
-    find: jest.fn(),
-    findOne: jest.fn(),
-    save: jest.fn(),
-    remove: jest.fn(),
+    count: vi.fn(),
+    create: vi.fn((entity) => entity),
+    createQueryBuilder: vi.fn(),
+    find: vi.fn(),
+    findOne: vi.fn(),
+    save: vi.fn(),
+    remove: vi.fn(),
   };
 
   const cloudinaryMock = {
-    uploadBuffer: jest.fn(),
-    deleteFile: jest.fn(),
+    uploadBuffer: vi.fn(),
+    deleteFile: vi.fn(),
   };
 
   const loggerMock = {
-    error: jest.fn(),
-    log: jest.fn(),
+    error: vi.fn(),
+    log: vi.fn(),
   };
 
   let service: GalleryService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     repositoryMock.count.mockResolvedValue(1);
     service = new GalleryService(
       repositoryMock as any,
@@ -36,8 +36,8 @@ describe('GalleryService', () => {
 
   it('creates a single-image gallery item and persists the uploaded Cloudinary asset', async () => {
     repositoryMock.createQueryBuilder.mockReturnValue({
-      select: jest.fn().mockReturnThis(),
-      getRawOne: jest.fn().mockResolvedValue({ maxDisplayOrder: 2 }),
+      select: vi.fn().mockReturnThis(),
+      getRawOne: vi.fn().mockResolvedValue({ maxDisplayOrder: 2 }),
     });
     repositoryMock.save.mockImplementation(async (entity) => ({
       ...entity,

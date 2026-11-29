@@ -54,14 +54,14 @@ describe('CSRF policy over HTTP', () => {
     envNames.map((name) => [name, process.env[name]]),
   );
   const contact = {
-    saveContactForm: jest.fn().mockResolvedValue({ id: 'contact-local' }),
-    sendContactEmail: jest.fn().mockResolvedValue(undefined),
+    saveContactForm: vi.fn().mockResolvedValue({ id: 'contact-local' }),
+    sendContactEmail: vi.fn().mockResolvedValue(undefined),
   };
   const booking = {
-    createBooking: jest
+    createBooking: vi
       .fn()
       .mockResolvedValue({ id: 'booking-local', totalAmount: 50 }),
-    processStripePayment: jest
+    processStripePayment: vi
       .fn()
       .mockResolvedValue({ status: 'pending', paymentId: null }),
   };
@@ -74,10 +74,10 @@ describe('CSRF policy over HTTP', () => {
     process.env.CLERK_ADMIN_USER_IDS = 'admin-local';
 
     const logger = {
-      log: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-      debug: jest.fn(),
+      log: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
     };
     const module = await Test.createTestingModule({
       controllers: [
@@ -97,25 +97,25 @@ describe('CSRF policy over HTTP', () => {
         {
           provide: GalleryService,
           useValue: {
-            create: jest.fn().mockResolvedValue({ id: 'gallery-local' }),
-            update: jest.fn().mockResolvedValue({ id: 'gallery-local' }),
-            replaceAssets: jest.fn().mockResolvedValue({ id: 'gallery-local' }),
-            reorder: jest.fn().mockResolvedValue([]),
-            remove: jest.fn().mockResolvedValue(undefined),
+            create: vi.fn().mockResolvedValue({ id: 'gallery-local' }),
+            update: vi.fn().mockResolvedValue({ id: 'gallery-local' }),
+            replaceAssets: vi.fn().mockResolvedValue({ id: 'gallery-local' }),
+            reorder: vi.fn().mockResolvedValue([]),
+            remove: vi.fn().mockResolvedValue(undefined),
           },
         },
         {
           provide: InvoiceService,
           useValue: {
             isAvailable: () => true,
-            createInvoice: jest.fn().mockResolvedValue({ id: 'in_local' }),
-            sendInvoice: jest.fn().mockResolvedValue({ id: 'in_local' }),
+            createInvoice: vi.fn().mockResolvedValue({ id: 'in_local' }),
+            sendInvoice: vi.fn().mockResolvedValue({ id: 'in_local' }),
           },
         },
         {
           provide: SettingsService,
           useValue: {
-            updateBookingSettings: jest
+            updateBookingSettings: vi
               .fn()
               .mockResolvedValue({ depositAmount: 50 }),
           },
@@ -125,18 +125,19 @@ describe('CSRF policy over HTTP', () => {
 
     // Mock remote Clerk verification only. Both real route guards still run,
     // including the real administrator allowlist check.
-    jest
-      .spyOn(module.get(AuthService), 'authenticateClerkRequest')
-      .mockImplementation(async (req) => {
-        const token = module.get(AuthService).getBearerToken(req);
-        if (token !== 'admin-token' && token !== 'member-token') {
-          throw new UnauthorizedException();
-        }
-        return {
-          userId: token === 'admin-token' ? 'admin-local' : 'member-local',
-          sessionId: 'session-local',
-        };
-      });
+    vi.spyOn(
+      module.get(AuthService),
+      'authenticateClerkRequest',
+    ).mockImplementation(async (req) => {
+      const token = module.get(AuthService).getBearerToken(req);
+      if (token !== 'admin-token' && token !== 'member-token') {
+        throw new UnauthorizedException();
+      }
+      return {
+        userId: token === 'admin-token' ? 'admin-local' : 'member-local',
+        sessionId: 'session-local',
+      };
+    });
 
     app = module.createNestApplication({ rawBody: true, logger: false });
     app.setGlobalPrefix('api');
@@ -147,7 +148,7 @@ describe('CSRF policy over HTTP', () => {
 
   afterAll(async () => {
     await app?.close();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     for (const [name, value] of previousEnv) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;

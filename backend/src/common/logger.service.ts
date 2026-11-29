@@ -1,6 +1,9 @@
 import { Injectable, LoggerService as NestLoggerService } from '@nestjs/common';
 import * as winston from 'winston';
 
+const RESERVED_LOG_KEYS = new Set(['level', 'message', 'timestamp', 'service']);
+const STACK_PATTERN = /\n\s+at\s/;
+
 @Injectable()
 export class LoggerService implements NestLoggerService {
   private logger: winston.Logger;
@@ -23,9 +26,13 @@ export class LoggerService implements NestLoggerService {
         info.message = this.sanitizeObject(info.message, sensitiveFields);
       }
 
-      if (info.metadata) {
-        info.metadata = this.sanitizeObject(info.metadata, sensitiveFields);
+      // Winston merges metadata into the top level of the log entry, so
+      // redact there rather than under a nested key.
+      const metadata: Record<string, unknown> = {};
+      for (const key of Object.keys(info)) {
+        if (!RESERVED_LOG_KEYS.has(key)) metadata[key] = info[key];
       }
+      Object.assign(info, this.sanitizeObject(metadata, sensitiveFields));
 
       return info;
     });
@@ -36,8 +43,9 @@ export class LoggerService implements NestLoggerService {
           ? winston.format.combine(
               winston.format.colorize(),
               winston.format.printf(
-                ({ level, message, timestamp, ...metadata }) => {
-                  let msg = `${timestamp} [${level}]: ${message}`;
+                ({ level, message, timestamp, context, ...metadata }) => {
+                  const scope = context ? ` [${String(context)}]` : '';
+                  let msg = `${timestamp} [${level}]${scope}: ${message}`;
 
                   if (Object.keys(metadata).length > 0 && metadata.service) {
                     const rest = { ...metadata };
@@ -108,6 +116,11 @@ export class LoggerService implements NestLoggerService {
       return obj;
     }
 
+    // Error properties are not enumerable, so JSON output would drop them.
+    if (obj instanceof Error) {
+      return { name: obj.name, message: obj.message };
+    }
+
     const sanitized = Array.isArray(obj) ? [...obj] : { ...obj };
 
     for (const key in sanitized) {
@@ -130,27 +143,74 @@ export class LoggerService implements NestLoggerService {
     return sanitized;
   }
 
-  log(message: any, ...optionalParams: any[]) {
-    this.logger.info(message, ...optionalParams);
+  log(message: unknown, ...optionalParams: unknown[]) {
+    this.write('info', message, optionalParams);
   }
 
-  error(message: any, trace?: string, ...optionalParams: any[]) {
-    this.logger.error(message, { trace, ...optionalParams });
+  error(message: unknown, ...optionalParams: unknown[]) {
+    this.write('error', message, optionalParams, true);
   }
 
-  warn(message: any, ...optionalParams: any[]) {
-    this.logger.warn(message, ...optionalParams);
+  fatal(message: unknown, ...optionalParams: unknown[]) {
+    this.write('error', message, optionalParams, true, { fatal: true });
   }
 
-  debug(message: any, ...optionalParams: any[]) {
-    this.logger.debug(message, ...optionalParams);
+  warn(message: unknown, ...optionalParams: unknown[]) {
+    this.write('warn', message, optionalParams);
   }
 
-  verbose(message: any, ...optionalParams: any[]) {
-    this.logger.verbose(message, ...optionalParams);
+  debug(message: unknown, ...optionalParams: unknown[]) {
+    this.write('debug', message, optionalParams);
   }
 
-  logWithContext(level: string, message: string, context?: any) {
-    this.logger.log(level, message, { context });
+  verbose(message: unknown, ...optionalParams: unknown[]) {
+    this.write('verbose', message, optionalParams);
+  }
+
+  /**
+   * Nest calls loggers as `(message, ...params, context)` and `error` as
+   * `(message, stack?, context?)`. Winston spreads any non-object metadata
+   * into character keys, so fold everything into a single metadata object.
+   */
+  private write(
+    level: string,
+    message: unknown,
+    optionalParams: unknown[],
+    isError = false,
+    extra: Record<string, unknown> = {},
+  ) {
+    const meta: Record<string, unknown> = { ...extra };
+    const params = [...optionalParams];
+
+    // A lone string after an error message is a stack or detail, not context.
+    const last = params.at(-1);
+    if (typeof last === 'string' && (!isError || params.length > 1)) {
+      meta.context = last;
+      params.pop();
+    }
+
+    const details: unknown[] = [];
+    for (const param of params) {
+      if (param === undefined || param === '') continue;
+      if (typeof param === 'string' && isError && STACK_PATTERN.test(param)) {
+        meta.stack = param;
+      } else if (param instanceof Error) {
+        meta.error = param.message;
+        meta.stack ??= param.stack;
+      } else if (param && typeof param === 'object' && !Array.isArray(param)) {
+        Object.assign(meta, param);
+      } else {
+        details.push(param);
+      }
+    }
+    if (details.length === 1) meta.detail = details[0];
+    if (details.length > 1) meta.detail = details;
+
+    if (message instanceof Error) {
+      meta.stack ??= message.stack;
+      message = message.message;
+    }
+
+    this.logger.log(level, message as string, meta);
   }
 }

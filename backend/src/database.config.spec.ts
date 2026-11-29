@@ -18,11 +18,9 @@ describe('database deployment policy', () => {
     'constructs the PostgreSQL data source without dynamic driver lookup (%s)',
     (url) => {
       if (url) process.env.DATABASE_URL = url;
-      const lookup = jest
-        .spyOn(PlatformTools, 'load')
-        .mockImplementation(() => {
-          throw new Error('Dynamic driver lookup is unavailable in the bundle');
-        });
+      const lookup = vi.spyOn(PlatformTools, 'load').mockImplementation(() => {
+        throw new Error('Dynamic driver lookup is unavailable in the bundle');
+      });
       try {
         expect(
           () => new DataSource(getDatabaseConnectionOptions()),

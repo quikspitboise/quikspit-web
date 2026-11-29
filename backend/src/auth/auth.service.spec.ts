@@ -1,3 +1,4 @@
+import type { MockedFunction } from 'vitest';
 import {
   InternalServerErrorException,
   NotFoundException,
@@ -5,24 +6,24 @@ import {
 import { createClerkClient } from '@clerk/backend';
 import { AuthService } from './auth.service';
 
-jest.mock('@clerk/backend', () => ({
-  createClerkClient: jest.fn(),
+vi.mock('@clerk/backend', () => ({
+  createClerkClient: vi.fn(),
 }));
 
 describe('AuthService', () => {
-  const authenticateRequestMock = jest.fn();
-  const createClerkClientMock = createClerkClient as jest.MockedFunction<
+  const authenticateRequestMock = vi.fn();
+  const createClerkClientMock = createClerkClient as MockedFunction<
     typeof createClerkClient
   >;
   const loggerMock = {
-    error: jest.fn(),
-    warn: jest.fn(),
+    error: vi.fn(),
+    warn: vi.fn(),
   };
 
   let service: AuthService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     process.env.CLERK_PUBLISHABLE_KEY = 'pk_test_publishable';
     process.env.CLERK_SECRET_KEY = 'sk_test_secret';
     process.env.CLERK_JWT_KEY = 'jwt_test_key';
