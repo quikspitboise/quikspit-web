@@ -30,7 +30,7 @@
     "migration:show": "node -r ts-node/register ./node_modules/typeorm/cli.js migration:show -d src/data-source.ts"
   },
   "engines": {
-    "node": ">=22.22.3 <23"
+    "node": ">=24.22.3 <25"
   },
   "dependencies": {
     "@clerk/backend": "^3.31.4",
@@ -68,7 +68,7 @@
     "@nestjs/testing": "^12.6.0",
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
-    "@types/node": "^22.20.2",
+    "@types/node": "^24.19.2",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",

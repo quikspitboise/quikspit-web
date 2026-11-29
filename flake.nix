@@ -35,7 +35,7 @@
           lib = pkgs.lib;
           postgres = pkgs.postgresql_16;
           pnpm = pkgs.writeShellScriptBin "pnpm" ''
-            exec ${pkgs.nodejs_22}/bin/corepack pnpm "$@"
+            exec ${pkgs.nodejs_24}/bin/corepack pnpm "$@"
           '';
           runtimeLibs = [
             pkgs.libpq
@@ -47,7 +47,7 @@
           default = pkgs.mkShell (
             {
               packages = [
-                pkgs.nodejs_22
+                pkgs.nodejs_24
                 pnpm
                 postgres
                 pkgs.libpq

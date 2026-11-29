@@ -54,7 +54,7 @@ nix develop path:.
 After the flake files are tracked by Git, plain `nix develop` works too.
 
 The shell provides:
-- Node.js 22
+- Node.js 24
 - pnpm, using the version pinned in `package.json`
 - PostgreSQL 16 tooling (`psql`, `initdb`, `pg_ctl`)
 - Native build prerequisites for Node packages
@@ -71,7 +71,7 @@ pg-stop   # stop the local Postgres instance
 
 ### Prerequisites
 
-- Node.js 22.23.2
+- Node.js 24.22.3
 - Corepack, which installs the pinned pnpm version
 - PostgreSQL (for production)
 

@@ -36,15 +36,15 @@ with version 7 until these API consumers support the native compiler.
 The backend uses `nodenext` for both module output and resolution, matching Nest
 12's CommonJS template. Its package is CommonJS, so Nest's output remains CommonJS
 with decorator metadata for dependency injection and TypeORM. Nest 12 publishes
-ESM-only packages; the compiled backend loads them through Node 22's
+ESM-only packages; the compiled backend loads them through Node 24's
 `require(esm)`, and `nodenext` lets TypeScript type-check those imports.
 
-Backend tests run on Vitest, as in Nest 12's ESM template. Jest can only load
-ESM packages from CommonJS tests on Node 24.9 or later. Vite 8 compiles the tests
-with decorator metadata from `tsconfig.json`; the separate TypeScript 7 check
-validates the complete application and test code.
+Backend tests run on Vitest, as in Nest 12's ESM template, so they keep working
+if the backend later moves to ESM. Vite 8 compiles the tests with decorator
+metadata from `tsconfig.json`; the separate TypeScript 7 check validates the
+complete application and test code.
 
 Migration commands preload `ts-node/register` through Node instead of launching
 the TypeORM JavaScript CLI through `ts-node`. This keeps the TypeScript data source
-on the CommonJS loader on Node 22. CI exercises migration run, show, revert, and
+on the CommonJS loader on Node 24. CI exercises migration run, show, revert, and
 replay against its temporary PostgreSQL service.
