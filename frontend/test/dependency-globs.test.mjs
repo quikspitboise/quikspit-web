@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const require = createRequire(import.meta.url)
+const { Linter } = require('eslint')
 const nextConfigRequire = createRequire(require.resolve('eslint-config-next'))
 const { getRootDirs } = nextConfigRequire('@next/eslint-plugin-next/dist/utils/get-root-dirs.js')
 const linkRule = nextConfigRequire('@next/eslint-plugin-next/dist/rules/no-html-link-for-pages.js').default
@@ -105,18 +106,18 @@ test('Next lint retains hidden roots matched by negative extglobs', () => {
     assert.deepEqual(roots(join(fixture, '!(one)', '*')), [join(fixture, '.hidden', 'src'), join(fixture, 'two', 'src')])
     mkdirSync(join(fixture, '.hidden', 'src', 'app'))
     writeFileSync(join(fixture, '.hidden', 'src', 'app', 'page.tsx'), 'export default function Page() { return null }')
-    const reports = []
-    const listener = linkRule.create({
-      cwd: fixture,
-      options: [],
-      settings: { next: { rootDir: join(fixture, '!(one)') } },
-      report: (report) => reports.push(report),
-    })
-    listener.JSXOpeningElement({
-      name: { name: 'a' },
-      attributes: [{ type: 'JSXAttribute', name: { name: 'href' }, value: { type: 'Literal', value: '/' } }],
-    })
-    assert.equal(reports.length, 1)
+    const linter = new Linter({ cwd: fixture })
+    const messages = linter.verify(
+      'export const Home = () => <a href="/">Home</a>',
+      {
+        plugins: { next: { rules: { 'no-html-link-for-pages': linkRule } } },
+        rules: { 'next/no-html-link-for-pages': 'error' },
+        settings: { next: { rootDir: join(fixture, '!(one)') } },
+        languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+      },
+      join(fixture, 'link.js'),
+    )
+    assert.deepEqual(messages.map(({ ruleId }) => ruleId), ['next/no-html-link-for-pages'])
   } finally {
     rmSync(fixture, { recursive: true, force: true })
   }

@@ -4,7 +4,7 @@ packages:
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: false
 overrides:
-  next: ^16.4.6
+  next: ^16.5.1
   react: ^19.3.1
   react-dom: ^19.3.1
   '@types/node': ^24.19.2
@@ -15,28 +15,29 @@ overrides:
   'brace-expansion@^2.0.0': ^2.1.7
   'brace-expansion@^5.0.0': ^5.0.12
   'fast-uri@^3.0.0': ^3.1.9
-  'dompurify@^3.0.0': ^3.4.17
+  'dompurify@^3.0.0': ^3.5.0
   'js-yaml@^4.0.0': ^4.3.2
   'ajv@^8.0.0': ^8.20.0
   'body-parser@^2.0.0': ^2.4.0
   'zod@^4.0.0': ^4.6.6
   'source-map-js@^1.2.1': 1.2.2
   'proxy-addr@^2.0.7': 2.0.8
-  sharp: 0.35.5
+  sharp: 0.35.6
   'concurrently>shell-quote': 1.12.0
   # The patched Next lint helper uses glob instead of the vulnerable braces chain.
-  '@next/eslint-plugin-next@16.4.6>fast-glob': '-'
-  # GHSA-g3hv-75wg-m249: ESLint's config-array still resolves minimatch 10; its Minimatch usage is unchanged in 11.
-  'minimatch@>=7.0.0 <11.0.1': ^11.0.9
-auditConfig:
-  ignoreGhsas:
+  '@next/eslint-plugin-next@16.5.1>fast-glob': '-'
+  # GHSA-g3hv-75wg-m249, GHSA-3924-r96c-gp9w: older minimatch lines have no patched release; Minimatch usage is unchanged in 11.
+  'minimatch@>=7.0.0 <11.0.10': ^11.0.12
+  'terser@^5.0.0': ^5.51.4
+audit:
+  ignore:
     # deepmerge has no patched release; reachable only via @nestjs/cli's type checker (dev-only), low severity.
     - GHSA-gcqx-w48m-w2h4
 packageExtensions:
-  '@next/eslint-plugin-next@16.4.6':
+  '@next/eslint-plugin-next@16.5.1':
     dependencies:
-      glob: 14.0.6
-      minimatch: 11.0.9
+      glob: 14.0.9
+      minimatch: 11.0.12
       picomatch: 4.0.7
 allowBuilds:
   '@nestjs/core': true
@@ -45,12 +46,12 @@ allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
-updateConfig:
-  ignoreDependencies:
+update:
+  ignoreDeps:
     - '@types/node' # Match the Node 24 runtime pinned in engines, CI and the Nix shell.
 minimumReleaseAgeExclude:
   - '@types/react@19.3.0'
   - '@types/react-dom@19.3.0'
   - scheduler@0.28.0
 patchedDependencies:
-  '@next/eslint-plugin-next@16.4.6': patches/@next__eslint-plugin-next@16.4.6.patch
+  '@next/eslint-plugin-next@16.5.1': patches/@next__eslint-plugin-next@16.5.1.patch
