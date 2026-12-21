@@ -25,8 +25,7 @@ quickspit/
 │   ├── CLOUDINARY.md
 │   ├── CAL_COM.md
 │   └── STRIPE_INVOICING.md
-├── pnpm-workspace.yaml
-└── AGENTS.md          # AI agent guidelines
+└── pnpm-workspace.yaml
 ```
 
 ---
