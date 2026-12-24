@@ -25,6 +25,15 @@ import {
 // default gallery items (released automatically at transaction end).
 const GALLERY_SEED_ADVISORY_LOCK_KEY = 729510483721;
 
+// True when the table is empty or a row has no usable category. The character
+// list matches String.prototype.trim() so SQL and normalizeStringList agree.
+const GALLERY_BOOTSTRAP_NEEDED_SQL = String.raw`
+  SELECT NOT EXISTS (SELECT 1 FROM gallery_items)
+    OR EXISTS (
+      SELECT 1 FROM gallery_items
+      WHERE (categories @? 'strict $[*] ? (@ like_regex "[^ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]")') IS NOT TRUE
+    ) AS needed`;
+
 export interface GalleryItemDto {
   id: string;
   title: string;
@@ -69,6 +78,12 @@ export class GalleryService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     try {
+      // Every cold start waits here, so only take the seed lock and load the
+      // table when one cheap query says there is work to do.
+      if (!(await this.isBootstrapNeeded())) {
+        return;
+      }
+
       await this.seedDefaultsIfEmpty();
       await this.backfillMissingCategories();
     } catch (error) {
@@ -343,6 +358,13 @@ export class GalleryService implements OnModuleInit {
       galleryItemId: id,
       adminUserId,
     });
+  }
+
+  private async isBootstrapNeeded(): Promise<boolean> {
+    const [row] = await this.galleryRepository.query<[{ needed: boolean }]>(
+      GALLERY_BOOTSTRAP_NEEDED_SQL,
+    );
+    return row.needed;
   }
 
   private async seedDefaultsIfEmpty(): Promise<void> {
