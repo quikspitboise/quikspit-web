@@ -1,5 +1,5 @@
 "use client"
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ComparisonSlider } from './comparison-slider'
 import { AccessibleDialog } from './ui/accessible-dialog'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
@@ -138,6 +138,62 @@ function GalleryCard({
   )
 }
 
+/* ─── Card Lists ─────────────────────────────────────────────── */
+// Memoised so lightbox state never re-renders the cards: framer-motion
+// measures every `layout` card each time one of them renders.
+const GalleryCards = memo(function GalleryCards({
+  featuredItems,
+  masonryItems,
+  onOpen,
+}: {
+  featuredItems: GalleryItem[]
+  masonryItems: GalleryItem[]
+  onOpen: (idx: number, opener: HTMLElement) => void
+}) {
+  const prefersReducedMotion = useReducedMotion()
+
+  return (
+    <>
+      {featuredItems.length > 0 && (
+        <motion.div
+          className="gallery-featured"
+          layout={!prefersReducedMotion}
+        >
+          <AnimatePresence mode="popLayout" initial={false}>
+            {featuredItems.map((item, idx) => (
+              <div
+                key={item.id}
+                className={idx < 6 ? `gallery-featured__item gallery-featured__item--${idx + 1}` : 'gallery-featured__item'}
+              >
+                <GalleryCard item={item} index={idx} onOpen={onOpen} />
+              </div>
+            ))}
+          </AnimatePresence>
+        </motion.div>
+      )}
+
+      {/* Masonry Grid */}
+      {masonryItems.length > 0 && (
+        <motion.div
+          className="gallery-masonry"
+          layout={!prefersReducedMotion}
+        >
+          <AnimatePresence mode="popLayout" initial={false}>
+            {masonryItems.map((item, idx) => (
+              <GalleryCard
+                key={item.id}
+                item={item}
+                index={featuredItems.length + idx}
+                onOpen={onOpen}
+              />
+            ))}
+          </AnimatePresence>
+        </motion.div>
+      )}
+    </>
+  )
+})
+
 /* ─── Main Gallery Grid ──────────────────────────────────────── */
 export function GalleryGrid({ items }: GalleryGridProps) {
   const [activeCategory, setActiveCategory] = useState<string>('all')
@@ -149,7 +205,6 @@ export function GalleryGrid({ items }: GalleryGridProps) {
   const touchDeltaXRef = useRef<number>(0)
   const closeBtnRef = useRef<HTMLButtonElement | null>(null)
   const openerRef = useRef<HTMLElement | null>(null)
-  const prefersReducedMotion = useReducedMotion()
 
   // Build categories dynamically from data
   const categories = useMemo(() => {
@@ -230,42 +285,7 @@ export function GalleryGrid({ items }: GalleryGridProps) {
         ))}
       </div>
 
-      {featuredItems.length > 0 && (
-        <motion.div
-          className="gallery-featured"
-          layout={!prefersReducedMotion}
-        >
-          <AnimatePresence mode="popLayout" initial={false}>
-            {featuredItems.map((item, idx) => (
-              <div
-                key={item.id}
-                className={idx < 6 ? `gallery-featured__item gallery-featured__item--${idx + 1}` : 'gallery-featured__item'}
-              >
-                <GalleryCard item={item} index={idx} onOpen={onOpen} />
-              </div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
-      )}
-
-      {/* Masonry Grid */}
-      {masonryItems.length > 0 && (
-        <motion.div
-          className="gallery-masonry"
-          layout={!prefersReducedMotion}
-        >
-          <AnimatePresence mode="popLayout" initial={false}>
-            {masonryItems.map((item, idx) => (
-              <GalleryCard
-                key={item.id}
-                item={item}
-                index={featuredItems.length + idx}
-                onOpen={onOpen}
-              />
-            ))}
-          </AnimatePresence>
-        </motion.div>
-      )}
+      <GalleryCards featuredItems={featuredItems} masonryItems={masonryItems} onOpen={onOpen} />
 
       {/* Counter */}
       <div className="mt-6 text-neutral-500 text-sm" aria-live="polite">
