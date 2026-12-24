@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { CldImage } from 'next-cloudinary';
 import {
   DndContext,
@@ -71,12 +71,13 @@ const EMPTY_FORM: MetadataForm = { title: '', description: '', altText: '', cate
 
 /* ─── Thumbnails ─── */
 
-function Photo({ src, alt, sizes }: { src?: string; alt: string; sizes: string }) {
+/** Memoized because building a Cloudinary srcset is the costliest part of a card. */
+const Photo = memo(function Photo({ src, alt, sizes }: { src?: string; alt: string; sizes: string }) {
   if (!src) {
     return <div className="flex h-full items-center justify-center bg-neutral-950 text-xs text-neutral-600">No photo</div>;
   }
   return <CldImage src={src} alt={alt} fill sizes={sizes} crop="fill" gravity="auto" format="auto" quality="auto" className="object-cover" />;
-}
+});
 
 function Thumbnail({
   item,
@@ -109,6 +110,59 @@ function Thumbnail({
     </div>
   );
 }
+
+/* ─── Card ─── */
+
+/** Memoized so typing in the search box or a sheet leaves the photos alone. Keep its props stable. */
+const GalleryCard = memo(function GalleryCard({
+  item,
+  busy,
+  toggling,
+  onOpen,
+  onToggle,
+}: {
+  item: GalleryAdminItem;
+  busy: boolean;
+  toggling: boolean;
+  onOpen: (item: GalleryAdminItem) => void;
+  onToggle: (item: GalleryAdminItem) => void;
+}) {
+  const hidden = item.isVisible === false;
+  return (
+    <li className="relative">
+      <button
+        type="button"
+        aria-label={`Edit ${item.title}${hidden ? ' (hidden)' : ''}`}
+        onClick={() => onOpen(item)}
+        className={cx(
+          'group block w-full overflow-hidden rounded-xl border bg-neutral-950 text-left transition-colors hover:border-white/25',
+          hidden ? 'border-dashed border-white/15' : 'border-white/[0.08]',
+        )}
+      >
+        <span className={cx('relative block aspect-4/3', hidden && 'opacity-50')}>
+          <Thumbnail item={item} />
+        </span>
+        <span className="block p-2.5 pr-12">
+          <span className="block truncate text-sm font-medium text-white">{item.title}</span>
+          <span className="block truncate text-xs text-neutral-500">
+            {item.assetType === 'comparison' ? 'Before & after' : 'Photo'}
+            {item.categories.length > 0 && ` · ${item.categories.join(', ')}`}
+          </span>
+        </span>
+        {hidden && <Badge tone="warning" className="absolute left-2 top-2 bg-black/80">Hidden</Badge>}
+      </button>
+      <IconButton
+        label={hidden ? `Show ${item.title} in the gallery` : `Hide ${item.title} from the gallery`}
+        aria-pressed={hidden}
+        onClick={() => onToggle(item)}
+        disabled={busy}
+        className={cx('absolute bottom-1 right-1', hidden ? 'text-amber-300' : '')}
+      >
+        {toggling ? <Spinner /> : <EyeIcon off={hidden} />}
+      </IconButton>
+    </li>
+  );
+});
 
 /* ─── Shared form ─── */
 
@@ -317,7 +371,10 @@ export function GalleryAdmin({ initialItems }: { initialItems: GalleryAdminItem[
     return !needle || [item.title, item.description ?? '', ...item.categories, ...item.tags].some((value) => value.toLowerCase().includes(needle));
   });
 
-  const replaceItem = (next: GalleryAdminItem) => setItems((current) => current.map((item) => (item.id === next.id ? next : item)));
+  const replaceItem = useCallback(
+    (next: GalleryAdminItem) => setItems((current) => current.map((item) => (item.id === next.id ? next : item))),
+    [],
+  );
 
   /** One change at a time; uploads can be cancelled. */
   const run = useCallback(async (key: string, action: (signal: AbortSignal) => Promise<void>) => {
@@ -345,12 +402,12 @@ export function GalleryAdmin({ initialItems }: { initialItems: GalleryAdminItem[
     editing !== null &&
     (JSON.stringify(editForm) !== JSON.stringify(formFromItem(editing)) || Boolean(replacements.image || replacements.before || replacements.after));
 
-  const openEditor = (item: GalleryAdminItem) => {
+  const openEditor = useCallback((item: GalleryAdminItem) => {
     setEditingId(item.id);
     setEditForm(formFromItem(item));
     setReplacements({ image: null, before: null, after: null });
     setError(null);
-  };
+  }, []);
 
   const closeEditor = async () => {
     if (busy) return;
@@ -395,7 +452,7 @@ export function GalleryAdmin({ initialItems }: { initialItems: GalleryAdminItem[
     if (ok) setEditingId(null);
   };
 
-  const toggleVisibility = (item: GalleryAdminItem) =>
+  const toggleVisibility = useCallback((item: GalleryAdminItem) =>
     run(`visibility-${item.id}`, async (signal) => {
       const isVisible = item.isVisible === false;
       const { item: updated } = await galleryRequest<{ item: GalleryAdminItem }>(`/${item.id}`, {
@@ -404,7 +461,7 @@ export function GalleryAdmin({ initialItems }: { initialItems: GalleryAdminItem[
       }, signal);
       replaceItem(updated);
       notify({ tone: 'success', message: isVisible ? `“${item.title}” is now in the public gallery.` : `“${item.title}” is hidden from visitors.` });
-    });
+    }), [notify, replaceItem, run]);
 
   const deleteItem = async (item: GalleryAdminItem) => {
     const ok = await confirm({
@@ -528,43 +585,16 @@ export function GalleryAdmin({ initialItems }: { initialItems: GalleryAdminItem[
             </p>
           ) : (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-              {shown.map((item) => {
-                const hidden = item.isVisible === false;
-                return (
-                  <li key={item.id} className="relative">
-                    <button
-                      type="button"
-                      aria-label={`Edit ${item.title}${hidden ? ' (hidden)' : ''}`}
-                      onClick={() => openEditor(item)}
-                      className={cx(
-                        'group block w-full overflow-hidden rounded-xl border bg-neutral-950 text-left transition-colors hover:border-white/25',
-                        hidden ? 'border-dashed border-white/15' : 'border-white/[0.08]',
-                      )}
-                    >
-                      <span className={cx('relative block aspect-4/3', hidden && 'opacity-50')}>
-                        <Thumbnail item={item} />
-                      </span>
-                      <span className="block p-2.5 pr-12">
-                        <span className="block truncate text-sm font-medium text-white">{item.title}</span>
-                        <span className="block truncate text-xs text-neutral-500">
-                          {item.assetType === 'comparison' ? 'Before & after' : 'Photo'}
-                          {item.categories.length > 0 && ` · ${item.categories.join(', ')}`}
-                        </span>
-                      </span>
-                      {hidden && <Badge tone="warning" className="absolute left-2 top-2 bg-black/80">Hidden</Badge>}
-                    </button>
-                    <IconButton
-                      label={hidden ? `Show ${item.title} in the gallery` : `Hide ${item.title} from the gallery`}
-                      aria-pressed={hidden}
-                      onClick={() => toggleVisibility(item)}
-                      disabled={busy !== null}
-                      className={cx('absolute bottom-1 right-1', hidden ? 'text-amber-300' : '')}
-                    >
-                      {busy === `visibility-${item.id}` ? <Spinner /> : <EyeIcon off={hidden} />}
-                    </IconButton>
-                  </li>
-                );
-              })}
+              {shown.map((item) => (
+                <GalleryCard
+                  key={item.id}
+                  item={item}
+                  busy={busy !== null}
+                  toggling={busy === `visibility-${item.id}`}
+                  onOpen={openEditor}
+                  onToggle={toggleVisibility}
+                />
+              ))}
             </ul>
           )}
         </>
