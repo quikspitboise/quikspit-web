@@ -6,6 +6,7 @@ import { buildBackendApiUrl } from '../backend-api';
 import { createTimeoutSignal } from '../fetch-with-timeout';
 import type { GalleryAdminItem, GalleryItem } from '../gallery';
 import { getAdminApiAuth } from './admin-auth';
+import { readCachedBackend } from './cached-backend';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -51,22 +52,20 @@ function validateAdminMutationOrigin(request: Request): NextResponse | null {
 
 export async function fetchPublicGalleryItems(): Promise<PublicGalleryItemsResult> {
   try {
-    const response = await fetch(buildBackendApiUrl('/gallery'), {
-      next: { revalidate: 60, tags: [GALLERY_CACHE_TAG] },
-      signal: createTimeoutSignal(),
+    const items = await readCachedBackend('/gallery', {
+      revalidate: 60,
+      tags: [GALLERY_CACHE_TAG],
+      parse: (json) => {
+        const data = json as { items?: GalleryItem[] };
+        if (!data || !Array.isArray(data.items)) {
+          throw new Error('Invalid gallery payload: expected { items: GalleryItem[] }');
+        }
+        return data.items;
+      },
     });
 
-    if (!response.ok) {
-      throw new Error(`Failed to fetch gallery items: ${response.status}`);
-    }
-
-    const data = (await response.json()) as { items?: GalleryItem[] };
-    if (!data || !Array.isArray(data.items)) {
-      throw new Error('Invalid gallery payload: expected { items: GalleryItem[] }');
-    }
-
     return {
-      items: data.items,
+      items,
       source: 'api',
     };
   } catch (error) {

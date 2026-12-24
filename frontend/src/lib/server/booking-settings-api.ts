@@ -8,13 +8,20 @@ import {
   type BookingSettings,
 } from '../booking-settings';
 import { getAdminApiAuth } from './admin-auth';
+import { readCachedBackend } from './cached-backend';
 
 async function readBookingSettings(cached: boolean): Promise<BookingSettings> {
   try {
+    if (cached) {
+      return await readCachedBackend('/settings/booking', {
+        revalidate: 300,
+        tags: [BOOKING_SETTINGS_CACHE_TAG],
+        parse: normalizeBookingSettings,
+      });
+    }
+
     const response = await fetch(buildBackendApiUrl('/settings/booking'), {
-      ...(cached
-        ? { next: { revalidate: 300, tags: [BOOKING_SETTINGS_CACHE_TAG] } }
-        : { cache: 'no-store' as const }),
+      cache: 'no-store',
       signal: createTimeoutSignal(),
       headers: {
         Accept: 'application/json',

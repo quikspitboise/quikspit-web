@@ -17,6 +17,7 @@ import {
   type SiteContent,
 } from '../content/types';
 import { getAdminApiAuth } from './admin-auth';
+import { readCachedBackend } from './cached-backend';
 
 /** Every published read carries this tag; publishing expires it. */
 export const CONTENT_CACHE_TAG = 'site-content';
@@ -56,16 +57,16 @@ const fallbackSnapshot = () => snapshotFrom(FALLBACK_CONTENT, 'fallback');
  */
 export const getPublishedContent = cache(async (): Promise<ContentSnapshot> => {
   try {
-    const response = await fetch(buildBackendApiUrl('/content'), {
-      next: { revalidate: CONTENT_REVALIDATE_SECONDS, tags: [CONTENT_CACHE_TAG] },
-      signal: createTimeoutSignal(),
-      headers: { Accept: 'application/json' },
+    const documents = await readCachedBackend('/content', {
+      revalidate: CONTENT_REVALIDATE_SECONDS,
+      tags: [CONTENT_CACHE_TAG],
+      parse: (json) => {
+        const data = json as { documents?: PublicDocument[] };
+        if (!Array.isArray(data?.documents)) throw new Error('Invalid content payload');
+        return data.documents;
+      },
     });
-    if (!response.ok) throw new Error(`Failed to fetch content: ${response.status}`);
-
-    const data = (await response.json()) as { documents?: PublicDocument[] };
-    if (!Array.isArray(data?.documents)) throw new Error('Invalid content payload');
-    return snapshotFrom(data.documents, 'api');
+    return snapshotFrom(documents, 'api');
   } catch (error) {
     console.error('Falling back to bundled site content', error);
     return fallbackSnapshot();

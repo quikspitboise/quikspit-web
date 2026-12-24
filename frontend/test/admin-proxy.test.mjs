@@ -25,6 +25,7 @@ function fixture({ authenticated = true, upstream = async () => new Response('{}
     './admin-auth': {
       getAdminApiAuth: async () => authenticated ? { userId: 'test-admin', token: 'test-token' } : null,
     },
+    './cached-backend': {},
   };
   const exports = {};
   new Function('require', 'exports', 'fetch', 'console', outputText)(
