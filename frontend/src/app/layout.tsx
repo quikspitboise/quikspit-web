@@ -1,4 +1,3 @@
-import { ClerkProvider } from "@/components/clerk-provider";
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import "./globals.css";
@@ -50,23 +49,21 @@ export default async function RootLayout({
         >
           {siteCopy(site, 'skipToContent', 'Skip to content')}
         </a>
-        <ClerkProvider>
-          <PostHogProvider>
-            <SiteContentProvider site={site}>
-              <ErrorBoundary>
-                <SiteChrome>
-                  <Navigation site={site} />
-                </SiteChrome>
-                <PageTransition>
-                  {children}
-                </PageTransition>
-                <SiteChrome>
-                  <Footer site={site} />
-                </SiteChrome>
-              </ErrorBoundary>
-            </SiteContentProvider>
-          </PostHogProvider>
-        </ClerkProvider>
+        <PostHogProvider>
+          <SiteContentProvider site={site}>
+            <ErrorBoundary>
+              <SiteChrome>
+                <Navigation site={site} />
+              </SiteChrome>
+              <PageTransition>
+                {children}
+              </PageTransition>
+              <SiteChrome>
+                <Footer site={site} />
+              </SiteChrome>
+            </ErrorBoundary>
+          </SiteContentProvider>
+        </PostHogProvider>
       </body>
     </html>
   );
