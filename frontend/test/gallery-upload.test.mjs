@@ -145,3 +145,101 @@ test('two gallery items never share a photo, even when the first is saved late',
   assert.equal(result.second.value.item.id, '1');
   assert.deepEqual(result.ids, ['quikspit/gallery/1', 'quikspit/gallery/2']);
 });
+
+/** A noisy JPEG in the page, optionally tagged with an EXIF rotation. Its stored top-left corner is red. */
+const makeJpeg = `
+  window.makeJpeg = async ({ width, height, quality = 1, orientation, type = 'image/jpeg' }) => {
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext('2d');
+    const noise = context.createImageData(width, height);
+    const words = new Uint32Array(noise.data.buffer);
+    let seed = 1;
+    for (let i = 0; i < words.length; i++) {
+      seed = Math.imul(seed, 1664525) + 1013904223;
+      words[i] = 0xff000000 | (seed >>> 8);
+    }
+    context.putImageData(noise, 0, 0);
+    context.fillStyle = 'rgb(255, 0, 0)';
+    context.fillRect(0, 0, width / 4, height / 4);
+    const blob = await canvas.convertToBlob({ type, quality });
+    const exif = [0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0];
+    const parts = orientation ? [blob.slice(0, 2), new Uint8Array(exif), blob.slice(2)] : [blob];
+    return new File(parts, 'IMG_1.photo.' + type.slice(6), { type });
+  };
+`;
+
+test('large photos shrink to the lightbox size with the right side up', async (t) => {
+  const page = await fixture(t);
+  await page.addScriptTag({ content: makeJpeg });
+  const shrink = (options) => page.evaluate(async (options) => {
+    const original = await window.makeJpeg(options);
+    const file = await window.uploads.shrinkPhoto(original);
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'none' });
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    context.drawImage(bitmap, 0, 0);
+    const isRed = (x, y) => {
+      const [r, g, b] = context.getImageData(Math.floor(x * bitmap.width), Math.floor(y * bitmap.height), 1, 1).data;
+      return r > 200 && g < 60 && b < 60;
+    };
+    const corners = { topLeft: isRed(0.1, 0.1), topRight: isRed(0.9, 0.1), bottomRight: isRed(0.9, 0.9), bottomLeft: isRed(0.1, 0.9) };
+    return {
+      size: [bitmap.width, bitmap.height],
+      red: Object.keys(corners).filter((corner) => corners[corner]).join(),
+      smaller: file.size < original.size,
+      name: file.name,
+      type: file.type,
+    };
+  }, options);
+
+  const result = { smaller: true, name: 'IMG_1.photo.jpg', type: 'image/jpeg' };
+  assert.deepEqual(await shrink({ width: 4800, height: 2400 }), { ...result, size: [3840, 1920], red: 'topLeft' });
+  assert.deepEqual(await shrink({ width: 4800, height: 2400, orientation: 6 }), { ...result, size: [1920, 3840], red: 'topRight' });
+  // Below the cap: rotated, never enlarged.
+  assert.deepEqual(await shrink({ width: 1600, height: 1200, orientation: 1 }), { ...result, size: [1600, 1200], red: 'topLeft' });
+  assert.deepEqual(await shrink({ width: 1600, height: 1200, orientation: 3 }), { ...result, size: [1600, 1200], red: 'bottomRight' });
+  assert.deepEqual(await shrink({ width: 1600, height: 1200, orientation: 8 }), { ...result, size: [1200, 1600], red: 'bottomLeft' });
+});
+
+test('photos that cannot or should not shrink are sent as they are', async (t) => {
+  const page = await fixture(t);
+  await page.addScriptTag({ content: makeJpeg });
+  const kept = await page.evaluate(async () => {
+    const same = async (file) => (await window.uploads.shrinkPhoto(file)) === file && file.size;
+    const large = await window.makeJpeg({ width: 1600, height: 1200 });
+    const withBroken = async (target, name, value) => {
+      const original = target[name];
+      target[name] = value;
+      try { return await same(large); } finally { target[name] = original; }
+    };
+    return {
+      control: !(await same(large)),
+      png: await same(await window.makeJpeg({ width: 1600, height: 1200, type: 'image/png' })),
+      webp: await same(await window.makeJpeg({ width: 2400, height: 1800, type: 'image/webp' })),
+      undecodableHeic: await same(new File([new Uint8Array(2_000_000)], 'a.heic', { type: 'image/heic' })),
+      alreadyCompact: await same(await window.makeJpeg({ width: 3200, height: 2400, quality: 0.3 })),
+      outOfMemory: await withBroken(window, 'createImageBitmap', () => Promise.reject(new RangeError('Out of memory'))),
+      noDecoder: await withBroken(window, 'createImageBitmap', undefined),
+      noContext: await withBroken(HTMLCanvasElement.prototype, 'getContext', () => null),
+      blankCanvas: await withBroken(CanvasRenderingContext2D.prototype, 'drawImage', () => {}),
+      noBlob: await withBroken(HTMLCanvasElement.prototype, 'toBlob', (done) => done(null)),
+    };
+  });
+  for (const [name, result] of Object.entries(kept)) assert.ok(result === true || result > 1024 * 1024, `${name}: ${result}`);
+  const small = await page.evaluate(async () => {
+    const file = await window.makeJpeg({ width: 600, height: 400 });
+    return (await window.uploads.shrinkPhoto(file)) === file && file.size < 1024 * 1024;
+  });
+  assert.ok(small);
+});
+
+test('cancelling does not wait for a photo that is still being shrunk', async (t) => {
+  const page = await fixture(t);
+  const result = await page.evaluate(async () => {
+    window.createImageBitmap = () => new Promise(() => {});
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 100);
+    const file = new File([new Uint8Array(2_000_000)], 'a.jpg', { type: 'image/jpeg' });
+    return { ...await window.settle(window.gallery.uploadPhotos([file], () => {}, controller.signal)), sent: window.sent };
+  });
+  assert.deepEqual(result, { error: 'Error: Upload cancelled.', sent: [] });
+});

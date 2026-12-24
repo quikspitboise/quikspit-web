@@ -1,5 +1,5 @@
 import type { GalleryAdminItem } from '@/lib/gallery';
-import { uploadFileToCloudinary, type CloudinaryAssetPayload, type UploadSignatureResponse } from '@/lib/cloudinary-upload';
+import { shrinkPhoto, uploadFileToCloudinary, type CloudinaryAssetPayload, type UploadSignatureResponse } from '@/lib/cloudinary-upload';
 import { describeApiError } from '@/lib/content/validation';
 
 const MUTATION_TIMEOUT_MS = 20_000;
@@ -52,6 +52,11 @@ export async function uploadPhotos(
   signal: AbortSignal,
 ): Promise<CloudinaryAssetPayload[]> {
   const signature = await galleryRequest<UploadSignatureResponse>('/upload-signature', { method: 'POST' }, signal);
+  // Cancelling need not wait for a photo that is still being shrunk.
+  const cancelled = new Promise<never>((_, reject) => {
+    signal.addEventListener('abort', () => reject(new Error('Upload cancelled.')), { once: true });
+  });
+  cancelled.catch(() => {});
   const assets: CloudinaryAssetPayload[] = [];
   for (const [index, file] of files.entries()) {
     const report = (progress: number) => onProgress(Math.round((index * 100 + progress) / files.length));
@@ -59,7 +64,7 @@ export async function uploadPhotos(
     if (asset) {
       report(100);
     } else {
-      asset = await uploadFileToCloudinary(file, signature, report, { signal });
+      asset = await uploadFileToCloudinary(await Promise.race([shrinkPhoto(file), cancelled]), signature, report, { signal });
       uploaded.set(file, asset);
     }
     assets.push(asset);

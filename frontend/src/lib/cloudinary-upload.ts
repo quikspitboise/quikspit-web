@@ -112,6 +112,47 @@ function parseUploadPayload(
   }
 }
 
+/** Longest side kept. The widest rendition the gallery lightbox asks for is 3840 pixels. */
+const MAX_PHOTO_EDGE = 3840
+/** Photos this small already upload quickly, so they keep every original byte. */
+const SMALL_PHOTO_BYTES = 1024 * 1024
+
+/**
+ * Shrink a large camera photo before upload. Returns the original file when it
+ * may be transparent (PNG, WebP), cannot be decoded here (HEIC outside Safari),
+ * would not get smaller, or the device runs out of memory.
+ */
+export async function shrinkPhoto(file: File): Promise<File> {
+  if (file.size <= SMALL_PHOTO_BYTES || !/^image\/(jpeg|heic|heif)$/.test(file.type)) return file
+
+  let bitmap: ImageBitmap | undefined
+  const canvas = document.createElement('canvas')
+  try {
+    // Turns the pixels upright, as the new file has no EXIF rotation. Browsers
+    // that cannot do this reject the option, which keeps the original.
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    const scale = Math.min(1, MAX_PHOTO_EDGE / Math.max(bitmap.width, bitmap.height))
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    // Phones shoot in Display P3; the default sRGB canvas would dull strong reds.
+    const context = canvas.getContext('2d', { colorSpace: 'display-p3' })
+    if (!context) return file
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    // A canvas that ran out of memory can stay blank without an error.
+    if (context.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data[3] !== 255) return file
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+    if (!blob || blob.size >= file.size) return file
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' })
+  } catch {
+    return file
+  } finally {
+    // Free the memory now: a second photo usually follows.
+    bitmap?.close()
+    canvas.width = canvas.height = 0
+  }
+}
+
 /**
  * How long an upload may go without progress before it counts as hung. It is
  * not a limit on the whole upload, so slow links can finish. The browser
