@@ -39,6 +39,9 @@ export async function galleryRequest<T>(path: string, init: RequestInit, signal?
   }
 }
 
+/** Photos already on Cloudinary, so a retry sends only the missing ones. */
+const uploaded = new WeakMap<File, CloudinaryAssetPayload>();
+
 /**
  * Upload one or two photos to Cloudinary with a single signature, reporting
  * combined progress from 0 to 100.
@@ -51,14 +54,47 @@ export async function uploadPhotos(
   const signature = await galleryRequest<UploadSignatureResponse>('/upload-signature', { method: 'POST' }, signal);
   const assets: CloudinaryAssetPayload[] = [];
   for (const [index, file] of files.entries()) {
-    assets.push(
-      await uploadFileToCloudinary(
-        file,
-        signature,
-        (progress) => onProgress(Math.round((index * 100 + progress) / files.length)),
-        { signal },
-      ),
-    );
+    const report = (progress: number) => onProgress(Math.round((index * 100 + progress) / files.length));
+    let asset = uploaded.get(file);
+    if (asset) {
+      report(100);
+    } else {
+      asset = await uploadFileToCloudinary(file, signature, report, { signal });
+      uploaded.set(file, asset);
+    }
+    assets.push(asset);
   }
   return assets;
+}
+
+/**
+ * Upload the photos and add them to the gallery as one item.
+ *
+ * Deleting an item deletes its photos from Cloudinary, so two items must never
+ * share one. The server can save the item even when its answer is lost, so
+ * photos that were sent to it are not reused by a later attempt. `items` is
+ * the refreshed list, or null when only that last step failed.
+ */
+export async function createItem(
+  files: File[],
+  toBody: (assets: CloudinaryAssetPayload[]) => object,
+  onProgress: (progress: number) => void,
+  signal: AbortSignal,
+): Promise<{ item: GalleryAdminItem; items: GalleryAdminItem[] | null }> {
+  const assets = await uploadPhotos(files, onProgress, signal);
+  for (const file of files) uploaded.delete(file);
+  let created: GalleryAdminItem | undefined;
+  let failure: unknown;
+  try {
+    const body = JSON.stringify(toBody(assets));
+    created = (await galleryRequest<{ item: GalleryAdminItem }>('', { method: 'POST', body }, signal)).item;
+  } catch (error) {
+    if (signal.aborted) throw error;
+    failure = error;
+  }
+  // Refresh the list, which also shows whether an item was saved without an answer.
+  const items = await galleryRequest<{ items: GalleryAdminItem[] }>('', { method: 'GET' }, signal).then((body) => body.items, () => null);
+  const item = created ?? items?.find((entry) => [entry.imagePublicId, entry.beforePublicId].includes(assets[0].publicId));
+  if (!item) throw failure;
+  return { item, items };
 }

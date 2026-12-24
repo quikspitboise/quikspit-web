@@ -112,6 +112,14 @@ function parseUploadPayload(
   }
 }
 
+/**
+ * How long an upload may go without progress before it counts as hung. It is
+ * not a limit on the whole upload, so slow links can finish. The browser
+ * reports bytes once the system has queued them, in steps of up to a few
+ * megabytes, so a healthy slow link can be silent for most of a minute.
+ */
+const STALL_TIMEOUT_MS = 90_000
+
 export function uploadFileToCloudinary(
   file: File,
   signaturePayload: UploadSignatureResponse,
@@ -129,7 +137,7 @@ export function uploadFileToCloudinary(
     })
 
     const request = new XMLHttpRequest()
-    const timeoutMs = options.timeoutMs ?? 30_000
+    const timeoutMs = options.timeoutMs ?? STALL_TIMEOUT_MS
     let settled = false
     let timedOut = false
     let timeoutId: number | undefined
@@ -158,12 +166,22 @@ export function uploadFileToCloudinary(
       finish(createAbortError('Upload cancelled.'))
     }
 
+    const armTimeout = () => {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId)
+      timeoutId = window.setTimeout(() => {
+        timedOut = true
+        request.abort()
+        finish(createTimeoutError('Cloudinary upload timed out.'))
+      }, timeoutMs)
+    }
+
     request.open(
       'POST',
       `https://api.cloudinary.com/v1_1/${signaturePayload.cloudName}/image/upload`,
     )
 
     request.upload.onprogress = (event) => {
+      armTimeout()
       if (event.lengthComputable) {
         onProgress(Math.round((event.loaded / event.total) * 100))
       }
@@ -203,11 +221,7 @@ export function uploadFileToCloudinary(
     }
 
     options.signal?.addEventListener('abort', handleAbort, { once: true })
-    timeoutId = window.setTimeout(() => {
-      timedOut = true
-      request.abort()
-      finish(createTimeoutError('Cloudinary upload timed out.'))
-    }, timeoutMs)
+    armTimeout()
 
     request.send(formData)
   })

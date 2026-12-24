@@ -45,7 +45,7 @@ import {
 } from '../ui';
 import { ImagePicker } from './image-picker';
 import { TagInput } from './tag-input';
-import { galleryRequest, sortItems, uploadPhotos } from './gallery-requests';
+import { createItem, galleryRequest, sortItems, uploadPhotos } from './gallery-requests';
 
 type Filter = 'all' | 'visible' | 'hidden';
 
@@ -447,18 +447,13 @@ export function GalleryAdmin({ initialItems }: { initialItems: GalleryAdminItem[
     const ok = await run('create', async (signal) => {
       setProgress(0);
       const files = addType === 'single' ? [addFiles.image!] : [addFiles.before!, addFiles.after!];
-      const assets = await uploadPhotos(files, setProgress, signal);
-      await galleryRequest('', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...addForm,
-          title: addForm.title.trim(),
-          assetType: addType,
-          ...(addType === 'single' ? { imageAsset: assets[0] } : { beforeAsset: assets[0], afterAsset: assets[1] }),
-        }),
-      }, signal);
-      const { items: refreshed } = await galleryRequest<{ items: GalleryAdminItem[] }>('', { method: 'GET' }, signal);
-      setItems(sortItems(refreshed));
+      const { item, items: refreshed } = await createItem(files, (assets) => ({
+        ...addForm,
+        title: addForm.title.trim(),
+        assetType: addType,
+        ...(addType === 'single' ? { imageAsset: assets[0] } : { beforeAsset: assets[0], afterAsset: assets[1] }),
+      }), setProgress, signal);
+      setItems((current) => sortItems(refreshed ?? [...current, item]));
       notify({ tone: 'success', message: `Added “${addForm.title.trim()}”${addForm.isVisible ? '' : ' (hidden)'}.` });
     });
     if (ok) {
