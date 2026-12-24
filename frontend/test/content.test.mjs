@@ -304,6 +304,7 @@ test('cached and uncached booking settings use the same normalization and distin
   const booking = loadModule('../src/lib/server/booking-settings-api.ts', {
     ...shared,
     '../booking-settings': loadModule('../src/lib/booking-settings.ts'),
+    react: { cache: (read) => read },
     './admin-auth': {},
     './cached-backend': loadModule('../src/lib/server/cached-backend.ts', {
       ...shared,

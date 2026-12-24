@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { cache } from 'react';
 import { NextResponse } from 'next/server';
 import { GALLERY_ITEMS } from '@/data/gallery';
 import { buildBackendApiUrl } from '../backend-api';
@@ -50,7 +51,7 @@ function validateAdminMutationOrigin(request: Request): NextResponse | null {
   return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 }
 
-export async function fetchPublicGalleryItems(): Promise<PublicGalleryItemsResult> {
+export const fetchPublicGalleryItems = cache(async (): Promise<PublicGalleryItemsResult> => {
   try {
     const items = await readCachedBackend('/gallery', {
       revalidate: 60,
@@ -75,7 +76,7 @@ export async function fetchPublicGalleryItems(): Promise<PublicGalleryItemsResul
       source: 'fallback',
     };
   }
-}
+});
 
 export async function fetchAdminGalleryItems(): Promise<GalleryAdminItem[]> {
   const adminAuth = await getAdminApiAuth();

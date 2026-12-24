@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { cache } from 'react';
 import { buildBackendApiUrl } from '../backend-api';
 import { createTimeoutSignal } from '../fetch-with-timeout';
 import {
@@ -47,9 +48,9 @@ export function fetchPublicBookingSettings(): Promise<BookingSettings> {
 export const BOOKING_SETTINGS_CACHE_TAG = 'booking-settings';
 
 /** Cached read for statically rendered pages that mention the deposit. */
-export function fetchCachedBookingSettings(): Promise<BookingSettings> {
-  return readBookingSettings(true);
-}
+export const fetchCachedBookingSettings = cache(
+  (): Promise<BookingSettings> => readBookingSettings(true),
+);
 
 export async function fetchAdminBookingSettings(): Promise<BookingSettings> {
   const adminAuth = await getAdminApiAuth();
