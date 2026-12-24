@@ -50,14 +50,23 @@ function GalleryCard({
   item,
   index,
   onOpen,
+  firstPhotoLoaded,
+  onFirstPhotoLoad,
 }: {
   item: GalleryItem
   index: number
   onOpen: (idx: number, opener: HTMLElement) => void
+  firstPhotoLoaded: boolean
+  onFirstPhotoLoad: () => void
 }) {
   const prefersReducedMotion = useReducedMotion()
   const isComparison = !!(item.beforeUrl && item.afterUrl)
   const itemAlt = item.altText || item.title
+  const isFirst = index === 0
+  const onLoad = isFirst ? onFirstPhotoLoad : undefined
+  // Browsers fetch lazy photos up to 3,000px ahead, which starves the first one on a slow
+  // phone. Until it has loaded, photos outside the viewport wait. They stay in the HTML.
+  const holdOffscreen = firstPhotoLoaded ? '' : '[content-visibility:auto]'
 
   return (
     <motion.div
@@ -78,7 +87,9 @@ function GalleryCard({
               altBefore={`${itemAlt} - before detailing`}
               altAfter={`${itemAlt} - after detailing`}
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              priority={index < 3}
+              className={holdOffscreen}
+              priority={isFirst}
+              onLoad={onLoad}
             />
             {/* Badge */}
             <span className="pointer-events-none absolute top-3 left-3 z-10 rounded-md bg-black/70 px-2 py-1 text-xs font-medium text-white">
@@ -108,7 +119,7 @@ function GalleryCard({
             onClick={(e) => onOpen(index, e.currentTarget)}
             aria-label={`View ${item.title}`}
           >
-            <div className="relative aspect-4/3 overflow-hidden">
+            <div className={`relative aspect-4/3 overflow-hidden ${holdOffscreen}`}>
               <CldImage
                 src={item.imageUrl}
                 alt={itemAlt}
@@ -116,7 +127,9 @@ function GalleryCard({
                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                 format="auto"
                 quality="auto"
-                priority={index < 3}
+                priority={isFirst}
+                fetchPriority={isFirst ? 'high' : undefined}
+                onLoad={onLoad}
                 className="object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out group-hover:scale-105"
               />
             </div>
@@ -145,10 +158,14 @@ const GalleryCards = memo(function GalleryCards({
   featuredItems,
   masonryItems,
   onOpen,
+  firstPhotoLoaded,
+  onFirstPhotoLoad,
 }: {
   featuredItems: GalleryItem[]
   masonryItems: GalleryItem[]
   onOpen: (idx: number, opener: HTMLElement) => void
+  firstPhotoLoaded: boolean
+  onFirstPhotoLoad: () => void
 }) {
   const prefersReducedMotion = useReducedMotion()
 
@@ -165,7 +182,13 @@ const GalleryCards = memo(function GalleryCards({
                 key={item.id}
                 className={idx < 6 ? `gallery-featured__item gallery-featured__item--${idx + 1}` : 'gallery-featured__item'}
               >
-                <GalleryCard item={item} index={idx} onOpen={onOpen} />
+                <GalleryCard
+                  item={item}
+                  index={idx}
+                  onOpen={onOpen}
+                  firstPhotoLoaded={firstPhotoLoaded}
+                  onFirstPhotoLoad={onFirstPhotoLoad}
+                />
               </div>
             ))}
           </AnimatePresence>
@@ -185,6 +208,8 @@ const GalleryCards = memo(function GalleryCards({
                 item={item}
                 index={featuredItems.length + idx}
                 onOpen={onOpen}
+                firstPhotoLoaded={firstPhotoLoaded}
+                onFirstPhotoLoad={onFirstPhotoLoad}
               />
             ))}
           </AnimatePresence>
@@ -196,6 +221,8 @@ const GalleryCards = memo(function GalleryCards({
 
 /* ─── Main Gallery Grid ──────────────────────────────────────── */
 export function GalleryGrid({ items }: GalleryGridProps) {
+  const [firstPhotoLoaded, setFirstPhotoLoaded] = useState(false)
+  const onFirstPhotoLoad = useCallback(() => setFirstPhotoLoaded(true), [])
   const [activeCategory, setActiveCategory] = useState<string>('all')
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const [isZoomed, setIsZoomed] = useState(false)
@@ -285,7 +312,13 @@ export function GalleryGrid({ items }: GalleryGridProps) {
         ))}
       </div>
 
-      <GalleryCards featuredItems={featuredItems} masonryItems={masonryItems} onOpen={onOpen} />
+      <GalleryCards
+        featuredItems={featuredItems}
+        masonryItems={masonryItems}
+        onOpen={onOpen}
+        firstPhotoLoaded={firstPhotoLoaded}
+        onFirstPhotoLoad={onFirstPhotoLoad}
+      />
 
       {/* Counter */}
       <div className="mt-6 text-neutral-500 text-sm" aria-live="polite">
