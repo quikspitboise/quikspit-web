@@ -10,6 +10,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 describe('ReviewsService', () => {
   const originalFetch = global.fetch;
   let fetchMock: Mock;
+  let logger: Record<'debug' | 'error' | 'log' | 'warn', Mock>;
 
   beforeEach(() => {
     fetchMock = vi.fn();
@@ -35,14 +36,18 @@ describe('ReviewsService', () => {
     const config = {
       get: vi.fn((key: string) => configValues[key]),
     } as unknown as ConfigService;
-    const logger = {
+    logger = {
       debug: vi.fn(),
       error: vi.fn(),
       log: vi.fn(),
       warn: vi.fn(),
-    } as unknown as LoggerService;
+    };
 
-    return new ReviewsService(config, logger, sharedCache);
+    return new ReviewsService(
+      config,
+      logger as unknown as LoggerService,
+      sharedCache,
+    );
   }
 
   it('aborts a hanging cold refresh at the shared deadline and stops lookup retries', async () => {
@@ -187,6 +192,26 @@ describe('ReviewsService', () => {
 
       await expect(service.getReviews()).resolves.toMatchObject({ rating: 5 });
     });
+
+    it.each([
+      [6, 0],
+      [8, 1],
+    ])(
+      'reports a failed refresh of a %i day old value %i time(s) as too old',
+      async (ageDays, reports) => {
+        fetchMock.mockRejectedValue(new Error('connection dropped'));
+        const sharedCache = createSharedCache(ageDays * DAY_MS);
+        const service = createServiceWith(sharedCache);
+
+        await expect(service.getReviews()).resolves.toEqual(stale);
+        await vi.waitFor(() => expect(sharedCache.fail).toHaveBeenCalled());
+        expect(
+          logger.error.mock.calls.filter(([message]) =>
+            /over 7 days old/.test(message),
+          ),
+        ).toEqual(Array(reports).fill([expect.any(String), { ageDays }]));
+      },
+    );
 
     it('falls back to a value of any age when no place ID resolves', async () => {
       fetchMock.mockResolvedValue({
