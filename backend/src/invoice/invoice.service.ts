@@ -178,6 +178,7 @@ export class InvoiceService {
         customer: customer.id,
         collection_method: 'send_invoice',
         days_until_due: daysUntilDue,
+        pending_invoice_items_behavior: 'include', // Stripe leaves them off by default
         auto_advance: !createAsDraft, // Only auto-advance if not creating as draft
         metadata,
       };
