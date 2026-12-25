@@ -34,6 +34,19 @@ test('offscreen gallery photos wait for the first photo, then load ahead of scro
   await expect.poll(offscreenRequests).toBeGreaterThan(0)
 })
 
+test('a first photo that never arrives stops holding back the others', async ({ page }) => {
+  await page.route('https://res.cloudinary.com/**', (route) => FIRST_PHOTO.test(route.request().url())
+    ? undefined // left hanging
+    : route.fulfill(PHOTO))
+  const offscreenRequests = recordRequests(page)
+
+  await page.goto('/gallery', { waitUntil: 'commit' })
+  await expect(page.locator('.gallery-card img')).toHaveCount(24)
+  await page.waitForTimeout(1500)
+  expect(await offscreenRequests()).toBe(0)
+  await expect.poll(offscreenRequests, { timeout: 20_000 }).toBeGreaterThan(0)
+})
+
 test('gallery photos still load on scroll when the first photo fails', async ({ page }) => {
   await page.route('https://res.cloudinary.com/**', (route) => FIRST_PHOTO.test(route.request().url())
     ? route.abort()
