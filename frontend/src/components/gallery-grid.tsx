@@ -10,6 +10,12 @@ type GalleryGridProps = {
   items: GalleryItem[]
 }
 
+/**
+ * Longest the first photo may hold back the ones below the screen, so one that
+ * never arrives cannot. On Slow 4G it takes about 8 seconds.
+ */
+const FIRST_PHOTO_HOLD_MS = 12_000
+
 function getItemCategories(item: GalleryItem): string[] {
   const categories = [...(item.categories ?? []), ...(item.tags ?? [])]
 
@@ -223,6 +229,11 @@ const GalleryCards = memo(function GalleryCards({
 export function GalleryGrid({ items }: GalleryGridProps) {
   const [firstPhotoLoaded, setFirstPhotoLoaded] = useState(false)
   const onFirstPhotoLoad = useCallback(() => setFirstPhotoLoaded(true), [])
+  useEffect(() => {
+    if (firstPhotoLoaded) return
+    const timer = window.setTimeout(() => setFirstPhotoLoaded(true), FIRST_PHOTO_HOLD_MS)
+    return () => window.clearTimeout(timer)
+  }, [firstPhotoLoaded])
   const [activeCategory, setActiveCategory] = useState<string>('all')
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const [isZoomed, setIsZoomed] = useState(false)
