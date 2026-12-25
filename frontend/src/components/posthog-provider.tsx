@@ -1,65 +1,63 @@
 'use client';
 
-import posthog from 'posthog-js';
-import { PostHogProvider as PHProvider, usePostHog } from 'posthog-js/react';
 import { useEffect, Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 
-/**
- * Initialize PostHog on the client side.
- * Wrapped in a check so it only runs once and only in the browser.
- */
-if (
-  typeof window !== 'undefined' &&
-  process.env.NEXT_PUBLIC_POSTHOG_KEY
-) {
-  posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY, {
-    api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com',
-    person_profiles: 'identified_only',
-    capture_pageview: false,   // We capture manually below for SPA nav
-    capture_pageleave: true,
+const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
+
+let client: Promise<typeof import('posthog-js').default> | undefined;
+
+/** Loads PostHog separately, so the page does not wait for it to become usable. */
+function loadPostHog(key: string) {
+  client ??= import('posthog-js').then(({ default: posthog }) => {
+    posthog.init(key, {
+      api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com',
+      person_profiles: 'identified_only',
+      capture_pageview: false,   // We capture manually below for SPA nav
+      capture_pageleave: true,
+    });
+    return posthog;
   });
+  return client;
 }
 
 /**
  * Captures a pageview on every client-side route change.
  * Wrapped in <Suspense> because useSearchParams() needs it in Next.js App Router.
  */
-function PostHogPageView() {
+function PostHogPageView({ apiKey }: { apiKey: string }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const ph = usePostHog();
 
   useEffect(() => {
-    if (pathname && ph) {
-      let url = window.origin + pathname;
-      const search = searchParams?.toString();
-      if (search) {
-        url += '?' + search;
-      }
-      ph.capture('$pageview', { $current_url: url });
+    if (!pathname) return;
+    let url = window.origin + pathname;
+    const search = searchParams?.toString();
+    if (search) {
+      url += '?' + search;
     }
-  }, [pathname, searchParams, ph]);
+    loadPostHog(apiKey)
+      // The visitor may have moved on while PostHog loaded, so name the page.
+      .then((posthog) => posthog.capture('$pageview', { $current_url: url, $pathname: pathname }))
+      .catch(() => {
+        // Analytics must not break the page. Try again on the next page view.
+        client = undefined;
+      });
+  }, [apiKey, pathname, searchParams]);
 
   return null;
 }
 
-/**
- * PostHog analytics provider — wraps the app to enable
- * pageview tracking and the PostHog React hooks.
- */
+/** PostHog analytics — tracks page views when a key is configured. */
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
-  if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) {
-    // If no key is configured, skip PostHog entirely
-    return <>{children}</>;
-  }
-
   return (
-    <PHProvider client={posthog}>
-      <Suspense fallback={null}>
-        <PostHogPageView />
-      </Suspense>
+    <>
+      {POSTHOG_KEY && (
+        <Suspense fallback={null}>
+          <PostHogPageView apiKey={POSTHOG_KEY} />
+        </Suspense>
+      )}
       {children}
-    </PHProvider>
+    </>
   );
 }
