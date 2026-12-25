@@ -15,6 +15,10 @@ describe('SmsService', () => {
     const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const service = new SmsService(logger as any);
     expect(logger.error).not.toHaveBeenCalled();
+    // An invoice request must finish before Vercel stops the function at 30 s.
+    expect((service as any).twilioClient.httpClient.defaultTimeout).toBe(
+      10_000,
+    );
 
     const create = vi
       .spyOn((service as any).twilioClient.messages, 'create')

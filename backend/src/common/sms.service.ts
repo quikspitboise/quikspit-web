@@ -30,7 +30,9 @@ export class SmsService {
         // Dynamic import to avoid requiring twilio when not configured
         // eslint-disable-next-line @typescript-eslint/no-require-imports
         const twilio = require('twilio');
-        this.twilioClient = twilio(accountSid, authToken);
+        // Twilio waits 30 s by default, as long as the whole function may run,
+        // and the invoice is already finalized when the text is sent.
+        this.twilioClient = twilio(accountSid, authToken, { timeout: 10_000 });
         this.fromNumber = phoneNumber;
         this.logger.log('SMS service initialized successfully');
       } catch (error) {
