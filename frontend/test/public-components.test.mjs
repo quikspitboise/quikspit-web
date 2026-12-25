@@ -63,6 +63,33 @@ for (const message of ['Failed to fetch', 'Load failed', 'NetworkError when atte
   });
 }
 
+test('the error screen goes away on navigation, not before', async (t) => {
+  const page = await fixture(t, `
+    const ErrorBoundary = window.testRequire('error-boundary').default;
+    window.Pathname = React.createContext('/');
+    window.brokenRenders = 0;
+    function Broken() { window.brokenRenders++; throw new Error('broken page'); }
+    window.navigate = pathname => root.render(
+      element(window.Pathname.Provider, { value: pathname },
+        element(ErrorBoundary, null, pathname === '/broken' ? element(Broken) : element('p', null, 'Page ' + pathname))));
+    window.navigate('/broken');
+  `);
+  const error = page.getByRole('alert');
+  await error.waitFor();
+  const renders = await page.evaluate(() => window.brokenRenders);
+  await page.getByRole('link', { name: 'Go to the home page' }).click();
+  assert.equal(await page.evaluate(() => window.brokenRenders), renders);
+
+  await page.evaluate(() => window.navigate('/'));
+  await page.getByText('Page /').waitFor();
+  assert.equal(await error.count(), 0);
+
+  await page.evaluate(() => window.navigate('/broken'));
+  await error.waitFor();
+  await page.evaluate(() => window.navigate('/pricing'));
+  await page.getByText('Page /pricing').waitFor();
+});
+
 const embed = (name) => `
   const Embed = window.testRequire('${name}').default;
   window.show = visible => root.render(visible ? element(Embed) : null);
