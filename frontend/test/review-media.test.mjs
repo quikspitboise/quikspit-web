@@ -144,8 +144,11 @@ test('upload validation rejects unsupported and oversized files before XHR', () 
     () => assertImageFile(new File(['data'], 'car.txt', { type: 'text/plain' }), 'Image'),
     /must be a HEIC, JPEG, PNG, or WebP image/,
   );
-  assert.throws(
-    () => assertImageFile(new File([new Uint8Array(MAX_UPLOAD_BYTES + 1)], 'car.jpg', { type: 'image/jpeg' }), 'Image'),
-    /10 MB or smaller/,
-  );
+  const oversized = (name, type) => new File([new Uint8Array(MAX_UPLOAD_BYTES + 1)], name, { type });
+  for (const file of [oversized('car.png', 'image/png'), oversized('car.webp', 'image/webp'), oversized('car.heic', '')]) {
+    assert.throws(() => assertImageFile(file, 'Image'), /10 MB or smaller/);
+  }
+  // These may shrink below the limit, so they are checked after shrinking.
+  const photo = oversized('car.jpg', 'image/jpeg');
+  assert.equal(assertImageFile(photo, 'Image'), photo);
 });

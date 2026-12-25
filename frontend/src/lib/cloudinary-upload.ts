@@ -40,14 +40,22 @@ export const IMAGE_ACCEPT = [
   ...ACCEPTED_IMAGE_EXTENSIONS.map((extension) => `.${extension}`),
 ].join(',')
 
+/** Formats shrinkPhoto can make smaller. PNG and WebP may be transparent, so they are sent as they are. */
+const SHRINKABLE_TYPE = /^image\/(jpeg|heic|heif)$/
+
+export function assertUploadSize(file: File, label: string): void {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error(`${label} must be 10 MB or smaller.`)
+  }
+}
+
 export function assertImageFile(file: File | null, label: string): File {
   if (!file || file.size === 0) {
     throw new Error(`${label} is required.`)
   }
 
-  if (file.size > MAX_UPLOAD_BYTES) {
-    throw new Error(`${label} must be 10 MB or smaller.`)
-  }
+  // Photos that can shrink are checked again after shrinking.
+  if (!SHRINKABLE_TYPE.test(file.type)) assertUploadSize(file, label)
 
   const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
   const hasAcceptedType = file.type ? ACCEPTED_IMAGE_TYPES.has(file.type) : false
@@ -123,7 +131,7 @@ const SMALL_PHOTO_BYTES = 1024 * 1024
  * would not get smaller, or the device runs out of memory.
  */
 export async function shrinkPhoto(file: File): Promise<File> {
-  if (file.size <= SMALL_PHOTO_BYTES || !/^image\/(jpeg|heic|heif)$/.test(file.type)) return file
+  if (file.size <= SMALL_PHOTO_BYTES || !SHRINKABLE_TYPE.test(file.type)) return file
 
   let bitmap: ImageBitmap | undefined
   const canvas = document.createElement('canvas')

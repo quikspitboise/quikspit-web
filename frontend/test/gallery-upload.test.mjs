@@ -243,3 +243,26 @@ test('cancelling does not wait for a photo that is still being shrunk', async (t
   });
   assert.deepEqual(result, { error: 'Error: Upload cancelled.', sent: [] });
 });
+
+test('the size limit applies to the shrunk photo, not the original', async (t) => {
+  const page = await fixture(t);
+  await page.addScriptTag({ content: makeJpeg });
+  const result = await page.evaluate(async () => {
+    const upload = (file) => window.settle(window.gallery.uploadPhotos([file], () => {}, new AbortController().signal));
+    const large = await window.makeJpeg({ width: 3000, height: 2000 });
+    const accepted = await upload(large);
+    const undecodable = new File([new Uint8Array(window.uploads.MAX_UPLOAD_BYTES + 1)], 'big.heic', { type: 'image/heic' });
+    return {
+      originalIsOverLimit: large.size > window.uploads.MAX_UPLOAD_BYTES,
+      accepted: accepted.value?.length,
+      refused: (await upload(undecodable)).error,
+      sent: window.sent,
+    };
+  });
+  assert.deepEqual(result, {
+    originalIsOverLimit: true,
+    accepted: 1,
+    refused: 'Error: “big.heic” must be 10 MB or smaller.',
+    sent: ['IMG_1.photo.jpg'],
+  });
+});

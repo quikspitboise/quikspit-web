@@ -1,5 +1,5 @@
 import type { GalleryAdminItem } from '@/lib/gallery';
-import { shrinkPhoto, uploadFileToCloudinary, type CloudinaryAssetPayload, type UploadSignatureResponse } from '@/lib/cloudinary-upload';
+import { assertUploadSize, shrinkPhoto, uploadFileToCloudinary, type CloudinaryAssetPayload, type UploadSignatureResponse } from '@/lib/cloudinary-upload';
 import { describeApiError } from '@/lib/content/validation';
 
 const MUTATION_TIMEOUT_MS = 20_000;
@@ -64,7 +64,9 @@ export async function uploadPhotos(
     if (asset) {
       report(100);
     } else {
-      asset = await uploadFileToCloudinary(await Promise.race([shrinkPhoto(file), cancelled]), signature, report, { signal });
+      const photo = await Promise.race([shrinkPhoto(file), cancelled]);
+      assertUploadSize(photo, `“${file.name}”`);
+      asset = await uploadFileToCloudinary(photo, signature, report, { signal });
       uploaded.set(file, asset);
     }
     assets.push(asset);

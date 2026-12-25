@@ -112,7 +112,7 @@ export function ImagePicker({
           <span className="px-4 text-sm text-neutral-400">
             <ImageIcon className="mx-auto mb-2 h-8 w-8 text-neutral-500" />
             <span className="font-medium text-white">Choose a photo</span>
-            <span className="mt-1 block text-xs text-neutral-500">JPEG, PNG, WebP, or HEIC up to 10 MB</span>
+            <span className="mt-1 block text-xs text-neutral-500">JPEG, PNG, WebP, or HEIC up to 10 MB. Larger JPEGs are shrunk.</span>
           </span>
         )}
         {(file || current) && (
