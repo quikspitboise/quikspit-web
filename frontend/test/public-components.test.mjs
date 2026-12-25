@@ -12,6 +12,7 @@ sources['./use-provider-embed'] = moduleSource('../src/components/use-provider-e
 sources['@/lib/provider-script'] = moduleSource('../src/lib/provider-script.ts');
 sources['@/lib/content/fields'] = moduleSource('../src/lib/content/fields.ts');
 sources['@/lib/fetch-with-timeout'] = moduleSource('../src/lib/fetch-with-timeout.ts');
+sources['@/lib/shrink-photo'] = moduleSource('../src/lib/shrink-photo.ts');
 sources['@/components/content/visitor-copy'] = moduleSource('../src/components/content/visitor-copy.ts');
 sources['@/lib/backend-api'] = 'exports.buildBackendApiUrl = path => "https://backend.example" + path;';
 sources['@/components/content/site-content-context'] = 'exports.useSiteContent = () => ({ business: { phone: "+15550100", phoneDisplay: "555-0100" } });';
@@ -45,6 +46,21 @@ async function fixture(t, setup, scripts = {}) {
     ${setup}
   ` });
   return page;
+}
+
+for (const message of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.']) {
+  test(`the contact form explains the network failure "${message}"`, async (t) => {
+    const page = await fixture(t, `
+      window.fetch = async () => { throw new TypeError(${JSON.stringify(message)}); };
+      root.render(element(window.testRequire('contact-form').ContactForm));
+    `);
+    await page.locator('[name=name]').fill('Test');
+    await page.locator('[name=email]').fill('test@example.test');
+    await page.locator('[name=message]').fill('Hello');
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await page.getByText('Check your connection and try again, or call 555-0100.').waitFor();
+    assert.equal(await page.getByText(message).count(), 0);
+  });
 }
 
 const embed = (name) => `

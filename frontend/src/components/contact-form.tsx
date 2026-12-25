@@ -50,7 +50,8 @@ function getSubmissionErrorMessage(error: unknown, phoneDisplay: string, text: C
       return text('timeoutError')
     }
 
-    if (error.message && error.message !== 'Failed to fetch') return error.message
+    // fetch reports network failures as a TypeError whose text differs by browser.
+    if (error.message && !(error instanceof TypeError)) return error.message
   }
 
   return text('connectionError', { phone: phoneDisplay })
