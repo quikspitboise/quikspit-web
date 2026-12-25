@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react'
 import { buildBackendApiUrl } from '@/lib/backend-api'
 import { createTimeoutSignal } from '@/lib/fetch-with-timeout'
+import { shrinkPhoto } from '@/lib/shrink-photo'
 import { useSiteContent } from '@/components/content/site-content-context'
 import { CONTACT_COPY_DEFAULTS, visitorCopy } from '@/components/content/visitor-copy'
 
@@ -207,7 +208,7 @@ export function ContactForm({ copy }: { copy?: Record<string, unknown> }) {
       formData.append('name', trimmedForm.name)
       formData.append('email', trimmedForm.email)
       formData.append('message', trimmedForm.message)
-      if (image) formData.append('image', image)
+      if (image) formData.append('image', await shrinkPhoto(image))
       const res = await fetch(buildBackendApiUrl('/contact'), {
         method: 'POST',
         body: formData,
