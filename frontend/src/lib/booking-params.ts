@@ -23,9 +23,11 @@ export function parseBookingParams(searchParams: URLSearchParams, catalog: Catal
     categoryId,
     packageId,
     vehicleSizeId: searchParams.get('size') ?? undefined,
-    addonIds: listParam(searchParams.get('addons'))
-      .map((value) => byIdOrName(catalog.addons, value))
-      .filter((id): id is string => Boolean(id)),
+    addonIds: [...new Set(
+      listParam(searchParams.get('addons'))
+        .map((value) => byIdOrName(catalog.addons, value))
+        .filter((id): id is string => Boolean(id)),
+    )],
     coatingId: byIdOrName(catalog.ceramicServices, searchParams.get('coating') ?? searchParams.get('ceramic')),
     correctionId: byIdOrName(catalog.ceramicServices, searchParams.get('correction') ?? searchParams.get('paintCorrection')),
   }

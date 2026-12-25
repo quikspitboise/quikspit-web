@@ -116,6 +116,10 @@ test('booking params stay parseable without importing the scheduling embed', () 
   assert.equal(selection.packageId, 'gold');
   assert.deepEqual(selection.addonIds, ['pet-hair-removal']);
   assert.equal(selection.coatingId, 'graphene-coating');
+  assert.deepEqual(
+    parseBookingParams(new URLSearchParams('category=combo&addons=pet-hair-removal,Pet%20Hair%20Removal'), catalog).addonIds,
+    ['pet-hair-removal'],
+  );
   assert.equal(parseBookingParams(new URLSearchParams('utm_source=x'), catalog), null);
   assert.equal(
     buildBookingParams({ categoryId: 'combo', packageId: 'gold', addonIds: ['pet-hair-removal'] }).toString(),
