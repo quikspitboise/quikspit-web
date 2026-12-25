@@ -21,8 +21,7 @@ async function unconfiguredMiddleware(request: NextRequest) {
 export default hasClerkKey ? configuredMiddleware : unconfiguredMiddleware;
 
 export const config = {
-  matcher: [
-    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
-    '/(api|trpc)(.*)',
-  ],
+  // Only these routes use Clerk on the server. Public pages stay out, so the
+  // CDN can serve them, and every link prefetch, without running this first.
+  matcher: ['/admin/:path*', '/api/admin/:path*', '/sign-in/:path*'],
 };
