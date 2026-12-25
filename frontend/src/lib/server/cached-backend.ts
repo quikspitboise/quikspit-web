@@ -50,3 +50,22 @@ export async function readCachedBackend<T>(
     if (failed) await retryPageSoon();
   }
 }
+
+/**
+ * Call before using bundled fallback content. A production build must not
+ * publish it: it can hold old prices and a $0 deposit. Failing the build leaves
+ * the current deployment live. Running servers, previews and CI may still fall back.
+ */
+export function assertFallbackAllowed(cause: unknown): void {
+  if (
+    process.env.NEXT_PHASE === 'phase-production-build' &&
+    process.env.VERCEL_ENV === 'production' &&
+    process.env.ALLOW_FALLBACK_BUILD !== 'true'
+  ) {
+    throw new Error(
+      'The backend could not be read, so this production build would publish bundled fallback content. ' +
+        'Fix the backend and redeploy, or set ALLOW_FALLBACK_BUILD=true to publish it anyway.',
+      { cause },
+    );
+  }
+}
