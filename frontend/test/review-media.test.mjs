@@ -51,6 +51,12 @@ test('reviews cache successful data by TTL and retries an unavailable provider',
   assert.deepEqual(await reviews.fetchReviews(), data);
   assert.equal(requests, requestCountAfterFailure + 1);
 
+  // Expired reviews stay marked as stale while a failed refresh waits to retry.
+  now += reviews.REVIEWS_CACHE_TTL_MS + 1;
+  globalThis.fetch = async () => { throw new Error('temporary outage'); };
+  assert.deepEqual(await reviews.fetchReviews(), { ...data, stale: true });
+  assert.deepEqual(await reviews.fetchReviews(), { ...data, stale: true });
+
   reviews.clearReviewsCache();
   globalThis.fetch = originalFetch;
   Date.now = originalNow;

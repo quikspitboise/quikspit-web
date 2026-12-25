@@ -39,7 +39,7 @@ export async function fetchReviews(): Promise<ReviewsData> {
   const now = Date.now();
   if (cachedData && now < cachedData.expiresAt) return cachedData.data;
   if (inFlightPromise) return inFlightPromise;
-  if (now < retryAfter) return cachedData?.data ?? UNAVAILABLE_REVIEWS;
+  if (now < retryAfter) return cachedData ? { ...cachedData.data, stale: true } : UNAVAILABLE_REVIEWS;
 
   inFlightPromise = (async () => {
     try {
