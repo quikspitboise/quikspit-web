@@ -11,7 +11,11 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { CloudinaryAssetDto } from './cloudinary-asset.dto';
-import { normalizeOptionalString, parseStringArrayInput } from './transformers';
+import {
+  normalizeOptionalString,
+  normalizeRequiredString,
+  parseStringArrayInput,
+} from './transformers';
 
 export class UpdateGalleryItemDto {
   @Transform(({ value }) => normalizeOptionalString(value))
@@ -20,12 +24,12 @@ export class UpdateGalleryItemDto {
   @MaxLength(160)
   title?: string;
 
-  @Transform(({ value }) => normalizeOptionalString(value))
+  @Transform(({ value }) => normalizeRequiredString(value))
   @IsOptional()
   @IsString()
   description?: string;
 
-  @Transform(({ value }) => normalizeOptionalString(value))
+  @Transform(({ value }) => normalizeRequiredString(value))
   @IsOptional()
   @IsString()
   @MaxLength(255)
