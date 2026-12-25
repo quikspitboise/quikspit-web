@@ -5,10 +5,35 @@ import { pagePath, type ContentSnapshot, type PageContent } from './types'
 
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://quikspitboise.com'
 
+/** Next.js replaces these objects whole, so every page has to supply all of them. */
+function socialMetadata(business: ContentSnapshot['site']['business'], { title, description, url, image }: {
+  title: string
+  description: string
+  url: string
+  image?: string
+}): Pick<Metadata, 'openGraph' | 'twitter'> {
+  return {
+    openGraph: {
+      type: 'website',
+      locale: 'en_US',
+      url,
+      siteName: business.name,
+      title,
+      description,
+      ...(image ? { images: [{ url: image, alt: business.name }] } : {}),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      ...(image ? { images: [image] } : {}),
+    },
+  }
+}
+
 /** Site-wide defaults; pages override title, description, and social fields. */
 export function buildSiteMetadata(content: ContentSnapshot): Metadata {
   const { business, metadata } = content.site
-  const image = metadata.socialImageUrl
   const index = !metadata.noIndex
 
   return {
@@ -20,21 +45,12 @@ export function buildSiteMetadata(content: ContentSnapshot): Metadata {
     description: metadata.description,
     keywords: readTextList(content.site.copy.seo as Record<string, unknown> | undefined, 'keywords'),
     authors: [{ name: business.name }],
-    openGraph: {
-      type: 'website',
-      locale: 'en_US',
+    ...socialMetadata(business, {
+      title: metadata.socialTitle || metadata.title,
+      description: metadata.socialDescription || metadata.description,
       url: '/',
-      siteName: business.name,
-      title: metadata.socialTitle || metadata.title,
-      description: metadata.socialDescription || metadata.description,
-      ...(image ? { images: [{ url: image, alt: business.name }] } : {}),
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: metadata.socialTitle || metadata.title,
-      description: metadata.socialDescription || metadata.description,
-      ...(image ? { images: [image] } : {}),
-    },
+      image: metadata.socialImageUrl,
+    }),
     robots: {
       index,
       follow: index,
@@ -68,19 +84,18 @@ export function buildPageMetadata(content: ContentSnapshot, slug: string, page: 
   // The home page is the site's front door, so it keeps the site-wide title
   // rather than "Home | Business".
   const title = slug === 'home' ? { absolute: site.title } : metadata.title
-  const image = metadata.socialImageUrl || site.socialImageUrl
   const noIndex = metadata.noIndex || site.noIndex
 
   return {
     title,
     description: metadata.description,
     alternates: { canonical: path },
-    openGraph: {
+    ...socialMetadata(content.site.business, {
       title: metadata.socialTitle || (slug === 'home' ? site.title : metadata.title),
       description: metadata.socialDescription || metadata.description,
       url: path,
-      ...(image ? { images: [{ url: image }] } : {}),
-    },
+      image: metadata.socialImageUrl || site.socialImageUrl,
+    }),
     ...(noIndex ? { robots: { index: false, follow: false } } : {}),
   }
 }
