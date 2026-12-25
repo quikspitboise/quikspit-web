@@ -63,4 +63,18 @@ describe('EmailService', () => {
       'path',
     );
   });
+
+  it.each([
+    [undefined, 587, false],
+    ['2525', 2525, false],
+    ['465', 465, true],
+  ])('uses implicit TLS only on port 465 (%s)', (smtpPort, port, secure) => {
+    new EmailService({
+      get: (key: string) => (key === 'SMTP_PORT' ? smtpPort : undefined),
+    } as unknown as ConfigService);
+
+    expect(createTransportMock).toHaveBeenCalledWith(
+      expect.objectContaining({ port, secure }),
+    );
+  });
 });
