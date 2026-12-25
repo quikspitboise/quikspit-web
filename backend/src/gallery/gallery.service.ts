@@ -316,19 +316,54 @@ export class GalleryService implements OnModuleInit {
       ...remainingItems,
     ];
 
+    // One statement for the whole order: saving the entities would send one
+    // UPDATE, and one database round trip, per moved row. Rows are locked in id
+    // order so overlapping reorders queue instead of deadlocking, and compared
+    // after locking so the later reorder replaces the earlier one completely.
+    const rows = await this.galleryRepository.query<
+      Array<{ id: string; updatedAt: Date }>
+    >(
+      `WITH locked AS (
+         SELECT "id", "displayOrder", "updatedByUserId", "updatedAt"
+         FROM "gallery_items"
+         WHERE "id" = ANY($1::text[])
+         ORDER BY "id"
+         FOR UPDATE
+       ), updated AS (
+         UPDATE "gallery_items" AS item
+         SET "displayOrder" = requested.position - 1,
+             "updatedByUserId" = $2,
+             "updatedAt" = now()
+         FROM locked
+         JOIN unnest($1::text[]) WITH ORDINALITY AS requested(id, position)
+           ON requested.id = locked."id"
+         WHERE item."id" = locked."id"
+           AND (locked."displayOrder" IS DISTINCT FROM requested.position - 1
+             OR locked."updatedByUserId" IS DISTINCT FROM $2)
+         RETURNING item."id", item."updatedAt"
+       )
+       SELECT locked."id",
+              COALESCE(updated."updatedAt", locked."updatedAt") AS "updatedAt"
+       FROM locked
+       LEFT JOIN updated ON updated."id" = locked."id"`,
+      [orderedItems.map((item) => item.id), adminUserId],
+    );
+    const updatedAtById = new Map(rows.map((row) => [row.id, row.updatedAt]));
+
     orderedItems.forEach((item, index) => {
       item.displayOrder = index;
       item.updatedByUserId = adminUserId;
+      item.updatedAt = updatedAtById.get(item.id) ?? item.updatedAt;
     });
 
-    const savedItems = await this.galleryRepository.save(orderedItems);
     this.logger.log('Gallery items reordered', {
       adminUserId,
-      reorderedCount: savedItems.length,
+      reorderedCount: rows.length,
     });
 
-    return savedItems
-      .sort((left, right) => left.displayOrder - right.displayOrder)
+    // An item deleted while the reorder ran has no row and is left out.
+    return orderedItems
+      .filter((item) => updatedAtById.has(item.id))
       .map((item) => this.toAdminDto(item));
   }
 
