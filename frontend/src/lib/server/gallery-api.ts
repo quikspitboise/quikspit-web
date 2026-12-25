@@ -1,11 +1,13 @@
 import 'server-only';
 
+import { cache } from 'react';
 import { NextResponse } from 'next/server';
 import { GALLERY_ITEMS } from '@/data/gallery';
 import { buildBackendApiUrl } from '../backend-api';
 import { createTimeoutSignal } from '../fetch-with-timeout';
 import type { GalleryAdminItem, GalleryItem } from '../gallery';
 import { getAdminApiAuth } from './admin-auth';
+import { readCachedBackend } from './cached-backend';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -49,24 +51,22 @@ function validateAdminMutationOrigin(request: Request): NextResponse | null {
   return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 }
 
-export async function fetchPublicGalleryItems(): Promise<PublicGalleryItemsResult> {
+export const fetchPublicGalleryItems = cache(async (): Promise<PublicGalleryItemsResult> => {
   try {
-    const response = await fetch(buildBackendApiUrl('/gallery'), {
-      next: { revalidate: 60, tags: [GALLERY_CACHE_TAG] },
-      signal: createTimeoutSignal(),
+    const items = await readCachedBackend('/gallery', {
+      revalidate: 60,
+      tags: [GALLERY_CACHE_TAG],
+      parse: (json) => {
+        const data = json as { items?: GalleryItem[] };
+        if (!data || !Array.isArray(data.items)) {
+          throw new Error('Invalid gallery payload: expected { items: GalleryItem[] }');
+        }
+        return data.items;
+      },
     });
 
-    if (!response.ok) {
-      throw new Error(`Failed to fetch gallery items: ${response.status}`);
-    }
-
-    const data = (await response.json()) as { items?: GalleryItem[] };
-    if (!data || !Array.isArray(data.items)) {
-      throw new Error('Invalid gallery payload: expected { items: GalleryItem[] }');
-    }
-
     return {
-      items: data.items,
+      items,
       source: 'api',
     };
   } catch (error) {
@@ -76,7 +76,7 @@ export async function fetchPublicGalleryItems(): Promise<PublicGalleryItemsResul
       source: 'fallback',
     };
   }
-}
+});
 
 export async function fetchAdminGalleryItems(): Promise<GalleryAdminItem[]> {
   const adminAuth = await getAdminApiAuth();

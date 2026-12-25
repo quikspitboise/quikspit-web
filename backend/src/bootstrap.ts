@@ -101,6 +101,9 @@ export async function createNestApplication(): Promise<INestApplication> {
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
     rawBody: true,
+    // Nest exits the process on a failed start by default. Throw instead, so the
+    // Vercel handler can answer 503 and retry on the next request.
+    abortOnError: false,
   });
 
   const logger = app.get(LoggerService);
