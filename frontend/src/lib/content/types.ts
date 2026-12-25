@@ -192,6 +192,12 @@ export function slugFromKey(key: string): string | null {
 }
 
 /**
+ * Shared here because a constant exported from a 'use client' file reaches
+ * server components as a reference, not a string.
+ */
+export const PREVIEW_PATH_PREFIX = '/admin/preview';
+
+/**
  * Inside admin preview, keep site-relative links within the preview so the
  * admin keeps seeing drafts. Other links, and links outside preview, pass through.
  */

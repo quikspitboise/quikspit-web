@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ContentPage } from '@/components/content/content-page';
-import { PREVIEW_PATH_PREFIX } from '@/components/content/site-chrome';
 import { SiteContentProvider } from '@/components/content/site-content-context';
 import { Footer } from '@/components/footer';
 import { Navigation } from '@/components/navigation';
+import { PREVIEW_PATH_PREFIX } from '@/lib/content/types';
 import { requireAdminPageAuth } from '@/lib/server/admin-auth';
 import { getDraftContent } from '@/lib/server/content-api';
 
