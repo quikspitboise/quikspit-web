@@ -101,6 +101,15 @@ test('a retry sends only the photo that did not arrive', async (t) => {
   assert.deepEqual(result.ids, ['quikspit/gallery/1', 'quikspit/gallery/3']);
 });
 
+test('a lost connection is explained instead of showing the browser text', async (t) => {
+  const page = await fixture(t);
+  const result = await page.evaluate(() => {
+    window.fetch = async () => { throw new TypeError('Load failed'); };
+    return window.create(window.photo('a.jpg'));
+  });
+  assert.equal(result.error, 'Error: Could not reach the server. Check your connection and try again.');
+});
+
 test('an item saved without an answer counts as added', async (t) => {
   const page = await fixture(t);
   const result = await page.evaluate(async () => {

@@ -32,6 +32,7 @@ export async function galleryRequest<T>(path: string, init: RequestInit, signal?
   } catch (error) {
     if (timedOut) throw new Error('The request timed out.');
     if (signal?.aborted) throw new Error('Cancelled.');
+    if (error instanceof TypeError) throw new Error('Could not reach the server. Check your connection and try again.');
     throw error;
   } finally {
     window.clearTimeout(timeoutId);
