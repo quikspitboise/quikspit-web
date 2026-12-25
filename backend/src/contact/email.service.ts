@@ -2,12 +2,8 @@ import * as nodemailer from 'nodemailer';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { FileValidationService } from '../common/file-validation.service';
-
-interface ContactFormDto {
-  name: string;
-  email: string;
-  message: string;
-}
+import { parseList } from '../common/parse-list';
+import type { CreateContactDto } from './dto/create-contact.dto';
 
 @Injectable()
 export class EmailService {
@@ -25,14 +21,13 @@ export class EmailService {
         pass: this.configService.get<string>('SMTP_PASS'),
       },
     });
-    this.adminEmails = (this.configService.get<string>('ADMIN_EMAILS') || '')
-      .split(',')
-      .map((e) => e.trim())
-      .filter(Boolean);
+    this.adminEmails = parseList(
+      this.configService.get<string>('ADMIN_EMAILS'),
+    );
   }
 
   async sendContactNotification(
-    contactData: ContactFormDto,
+    contactData: CreateContactDto,
     file?: Express.Multer.File,
   ) {
     const safeName = contactData.name.replace(/[\r\n]+/g, ' ').trim();

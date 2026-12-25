@@ -1,17 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import ts from 'typescript';
-
-function loadModule(path) {
-  const source = readFileSync(new URL(path, import.meta.url), 'utf8');
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  });
-  const exports = {};
-  new Function('exports', outputText)(exports);
-  return exports;
-}
+import { loadModule } from './helpers/load-module.mjs';
 
 const { contentProblems, idError } = loadModule('../src/lib/content/validation.ts');
 const { FALLBACK_CONTENT } = loadModule('../src/lib/content/fallback-content.ts');

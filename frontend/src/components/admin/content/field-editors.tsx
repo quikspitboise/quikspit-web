@@ -1,13 +1,12 @@
 'use client';
 
 import { useId, useState, type ReactNode } from 'react';
-import { asLink } from '@/lib/content/fields';
+import { moveItem } from '@/lib/content/move-item';
 import { LINK_HINT, linkError } from '@/lib/content/validation';
 import {
   ArrowIcon,
   Button,
   ChevronIcon,
-  Field,
   IconButton,
   PlusIcon,
   Switch,
@@ -27,7 +26,6 @@ export type FieldSpec =
   | { kind: 'textList'; key: string; label: string; hint?: ReactNode; itemLabel: string; multiline?: boolean }
   | { kind: 'link'; key: string; label: string; hint?: ReactNode; optional?: boolean }
   | { kind: 'boolean'; key: string; label: string; hint?: ReactNode }
-  | { kind: 'select'; key: string; label: string; hint?: ReactNode; options: { value: string; label: string }[]; optional?: boolean }
   | { kind: 'objectList'; key: string; label: string; hint?: ReactNode; itemLabel: string; fields: FieldSpec[]; summaryKey?: string }
   | { kind: 'group'; key: string; label: string; hint?: ReactNode; fields: FieldSpec[] }
   | { kind: 'note'; text: ReactNode }
@@ -41,14 +39,6 @@ const asObject = (value: unknown): Value => (value && typeof value === 'object' 
 function without(value: Value, key: string): Value {
   const next = { ...value };
   delete next[key];
-  return next;
-}
-
-function move<T>(items: T[], from: number, to: number): T[] {
-  if (to < 0 || to >= items.length) return items;
-  const next = [...items];
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item);
   return next;
 }
 
@@ -178,10 +168,10 @@ function TextListEditor({ spec, value, onChange }: {
             )}
           </div>
           <div className="flex shrink-0 flex-col sm:flex-row">
-            <IconButton label={`Move ${spec.itemLabel.toLowerCase()} ${index + 1} up`} disabled={index === 0} onClick={() => onChange(move(items, index, index - 1))} className="h-9 w-9 sm:h-11 sm:w-11">
+            <IconButton label={`Move ${spec.itemLabel.toLowerCase()} ${index + 1} up`} disabled={index === 0} onClick={() => onChange(moveItem(items, index, index - 1))} className="h-9 w-9 sm:h-11 sm:w-11">
               <ArrowIcon direction="up" />
             </IconButton>
-            <IconButton label={`Move ${spec.itemLabel.toLowerCase()} ${index + 1} down`} disabled={index === items.length - 1} onClick={() => onChange(move(items, index, index + 1))} className="h-9 w-9 sm:h-11 sm:w-11">
+            <IconButton label={`Move ${spec.itemLabel.toLowerCase()} ${index + 1} down`} disabled={index === items.length - 1} onClick={() => onChange(moveItem(items, index, index + 1))} className="h-9 w-9 sm:h-11 sm:w-11">
               <ArrowIcon direction="down" />
             </IconButton>
           </div>
@@ -225,10 +215,10 @@ function ObjectListEditor({ spec, value, onChange }: {
                 <ChevronIcon direction={expanded ? 'up' : 'down'} className="h-4 w-4 shrink-0 text-neutral-500" />
                 <span className="truncate text-neutral-200">{summary}</span>
               </button>
-              <IconButton label={`Move ${summary} up`} disabled={index === 0} onClick={() => { onChange(move(items, index, index - 1)); setOpen(null); }}>
+              <IconButton label={`Move ${summary} up`} disabled={index === 0} onClick={() => { onChange(moveItem(items, index, index - 1)); setOpen(null); }}>
                 <ArrowIcon direction="up" />
               </IconButton>
-              <IconButton label={`Move ${summary} down`} disabled={index === items.length - 1} onClick={() => { onChange(move(items, index, index + 1)); setOpen(null); }}>
+              <IconButton label={`Move ${summary} down`} disabled={index === items.length - 1} onClick={() => { onChange(moveItem(items, index, index + 1)); setOpen(null); }}>
                 <ArrowIcon direction="down" />
               </IconButton>
               <IconButton label={`Remove ${summary}`} onClick={() => { onChange(items.filter((_, i) => i !== index)); setOpen(null); }} className="hover:text-red-300">
@@ -299,27 +289,8 @@ export function FieldsEditor({ fields, value, onChange }: { fields: FieldSpec[];
             return (
               <Switch key={field.key} label={field.label} description={field.hint} checked={value[field.key] === true} onChange={(next) => set(field.key, next)} />
             );
-          case 'select':
-            return (
-              <Field key={field.key} label={field.label} hint={field.hint}>
-                {({ id, describedBy }) => (
-                  <select
-                    id={id}
-                    aria-describedby={describedBy}
-                    value={asString(value[field.key])}
-                    onChange={(event) => set(field.key, event.target.value || undefined)}
-                    className={inputClass}
-                  >
-                    {field.optional && <option value="">None</option>}
-                    {field.options.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-            );
           case 'link':
-            return <LinkEditor key={field.key} spec={field} value={asLink(value[field.key]) ?? value[field.key]} onChange={(next) => set(field.key, next)} />;
+            return <LinkEditor key={field.key} spec={field} value={value[field.key]} onChange={(next) => set(field.key, next)} />;
           case 'textList':
             return <TextListEditor key={field.key} spec={field} value={value[field.key]} onChange={(next) => set(field.key, next)} />;
           case 'objectList':

@@ -36,21 +36,16 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 
   static getDerivedStateFromError(_error: Error): Partial<ErrorBoundaryState> {
-    // Update state so the next render will show the fallback UI
     return { hasError: true }
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    // Log error details for debugging
     console.error('Error Boundary caught an error:', error, errorInfo)
     
     this.setState({
       error,
       errorInfo,
     })
-
-    // You can also log the error to an error reporting service here
-    // Example: logErrorToService(error, errorInfo)
   }
 
   componentDidUpdate(_previousProps: ErrorBoundaryProps, previousState: ErrorBoundaryState) {

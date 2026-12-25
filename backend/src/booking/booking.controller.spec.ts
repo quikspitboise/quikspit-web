@@ -34,10 +34,6 @@ describe('BookingController', () => {
     controller = module.get<BookingController>(BookingController);
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
   it('normalizes a valid phone number before creating a booking', async () => {
     const booking = { id: 'booking-1' } as any;
     bookingServiceMock.createBooking.mockResolvedValue(booking);

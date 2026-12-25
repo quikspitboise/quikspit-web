@@ -100,22 +100,12 @@ export function ConfirmationStep({ selection, depositAmount }: ConfirmationStepP
       <div className="text-left max-w-md mx-auto">
         <h4 className="text-white font-semibold mb-3">{text('prepHeading')}</h4>
         <ul className="space-y-2 text-sm text-neutral-400">
-          <li className="flex gap-2">
-            <span className="text-red-500 shrink-0" aria-hidden="true">•</span>
-            <span>{text('prepAddress')}</span>
-          </li>
-          <li className="flex gap-2">
-            <span className="text-red-500 shrink-0" aria-hidden="true">•</span>
-            <span>{text('prepValuables')}</span>
-          </li>
-          <li className="flex gap-2">
-            <span className="text-red-500 shrink-0" aria-hidden="true">•</span>
-            <span>{text('prepArrival')}</span>
-          </li>
-          <li className="flex gap-2">
-            <span className="text-red-500 shrink-0" aria-hidden="true">•</span>
-            <span>{text('prepReschedule')}</span>
-          </li>
+          {(['prepAddress', 'prepValuables', 'prepArrival', 'prepReschedule'] as const).map((key) => (
+            <li key={key} className="flex gap-2">
+              <span className="text-red-500 shrink-0" aria-hidden="true">•</span>
+              <span>{text(key)}</span>
+            </li>
+          ))}
         </ul>
       </div>
 

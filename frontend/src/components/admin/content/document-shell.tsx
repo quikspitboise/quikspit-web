@@ -197,57 +197,53 @@ function PreviewSheet({
       title="Preview"
       description="Saved drafts of this page, business details, and prices, shown as visitors would see them after publishing."
     >
-      <>
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-2 sm:px-6">
-          {targets.length > 1 && (
-            <>
-              <label htmlFor={selectId} className="sr-only">Page to preview</label>
-              <select id={selectId} value={slug} onChange={(event) => setSlug(event.target.value)} className={cx(inputClass, 'w-auto min-w-40 py-2')}>
-                {targets.map((target) => (
-                  <option key={target.slug} value={target.slug}>{target.label}</option>
-                ))}
-              </select>
-            </>
+      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-2 sm:px-6">
+        {targets.length > 1 && (
+          <>
+            <label htmlFor={selectId} className="sr-only">Page to preview</label>
+            <select id={selectId} value={slug} onChange={(event) => setSlug(event.target.value)} className={cx(inputClass, 'w-auto min-w-40 py-2')}>
+              {targets.map((target) => (
+                <option key={target.slug} value={target.slug}>{target.label}</option>
+              ))}
+            </select>
+          </>
+        )}
+        <SegmentedControl
+          label="Preview width"
+          className="max-sm:hidden"
+          value={device}
+          onChange={setDevice}
+          options={[
+            { value: 'desktop', label: 'Desktop' },
+            { value: 'phone', label: 'Phone' },
+          ]}
+        />
+        <a
+          href={src}
+          target="_blank"
+          rel="noopener"
+          className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-neutral-300 hover:bg-white/[0.06] hover:text-white"
+        >
+          Open in new tab <ExternalIcon />
+        </a>
+      </div>
+      <div className="relative min-h-0 flex-1 bg-neutral-900">
+        {!loaded && (
+          <p className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-neutral-400" role="status">
+            <Spinner /> Loading preview…
+          </p>
+        )}
+        <iframe
+          key={`${slug}-${nonce}`}
+          title="Draft preview"
+          src={src}
+          onLoad={() => setLoaded(true)}
+          className={cx(
+            'mx-auto block h-full border-0 bg-black transition-[width]',
+            device === 'phone' ? 'w-full sm:w-[390px] sm:border-x sm:border-white/10' : 'w-full',
           )}
-          <SegmentedControl
-            label="Preview width"
-            className="max-sm:hidden"
-            value={device}
-            onChange={setDevice}
-            options={[
-              { value: 'desktop', label: 'Desktop' },
-              { value: 'phone', label: 'Phone' },
-            ]}
-          />
-          <a
-            href={src}
-            target="_blank"
-            rel="noopener"
-            className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-neutral-300 hover:bg-white/[0.06] hover:text-white"
-          >
-            Open in new tab <ExternalIcon />
-          </a>
-        </div>
-        <div className="relative min-h-0 flex-1 bg-neutral-900">
-          {!loaded && (
-            <p className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-neutral-400" role="status">
-              <Spinner /> Loading preview…
-            </p>
-          )}
-          {open && (
-            <iframe
-              key={`${slug}-${nonce}`}
-              title="Draft preview"
-              src={src}
-              onLoad={() => setLoaded(true)}
-              className={cx(
-                'mx-auto block h-full border-0 bg-black transition-[width]',
-                device === 'phone' ? 'w-full sm:w-[390px] sm:border-x sm:border-white/10' : 'w-full',
-              )}
-            />
-          )}
-        </div>
-      </>
+        />
+      </div>
     </Sheet>
   );
 }
@@ -340,7 +336,7 @@ export function DocumentShell<T extends ContentValue>({
                 tone="warning"
                 actions={
                   <>
-                    <Button size="sm" onClick={() => state.takeTheirs()}>Load the latest version</Button>
+                    <Button size="sm" onClick={() => state.load()}>Load the latest version</Button>
                     <Button size="sm" variant="ghost" onClick={() => state.keepMine()} disabled={blocked || busy !== null}>Save mine anyway</Button>
                   </>
                 }

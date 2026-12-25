@@ -3,25 +3,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { CldImage } from 'next-cloudinary';
-import { CLOUDINARY_ASSETS } from '@/lib/cloudinary';
+import { CLOUDINARY_ASSETS } from '@/lib/cloudinary-assets';
 
 interface VideoHeroProps {
-  videoPublicId?: string;
-  fallbackPublicId?: string;
   children: React.ReactNode;
-  className?: string;
 }
 
 type NavigatorWithConnection = Navigator & {
   connection?: { saveData?: boolean };
 };
 
-export function VideoHero({
-  videoPublicId = CLOUDINARY_ASSETS.videos.hero,
-  fallbackPublicId = CLOUDINARY_ASSETS.static.heroFallback,
-  children,
-  className = '',
-}: VideoHeroProps) {
+export function VideoHero({ children }: VideoHeroProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isVideoLoaded, setIsVideoLoaded] = useState(false);
   const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
@@ -61,14 +53,14 @@ export function VideoHero({
       ref={containerRef}
       // 100svh keeps the hero steady while iOS Safari's toolbar shows/hides;
       // min-h-screen is the fallback.
-      className={`relative isolate min-h-screen supports-[min-height:100svh]:min-h-[calc(100svh-var(--nav-total-height))] overflow-hidden ${className}`}
+      className="relative isolate min-h-screen supports-[min-height:100svh]:min-h-[calc(100svh-var(--nav-total-height))] overflow-hidden"
     >
       <motion.div
         className="absolute inset-0 -z-10 will-change-transform"
         style={useParallax ? { y } : undefined}
       >
         <CldImage
-          src={fallbackPublicId}
+          src={CLOUDINARY_ASSETS.static.heroFallback}
           alt="Hero background"
           fill
           priority
@@ -92,11 +84,11 @@ export function VideoHero({
             onError={() => setHasError(true)}
           >
             <source
-              src={`https://res.cloudinary.com/${cloudName}/video/upload/f_auto:video,q_auto/${videoPublicId}.mp4`}
+              src={`https://res.cloudinary.com/${cloudName}/video/upload/f_auto:video,q_auto/${CLOUDINARY_ASSETS.videos.hero}.mp4`}
               type="video/mp4"
             />
             <source
-              src={`https://res.cloudinary.com/${cloudName}/video/upload/${videoPublicId}.mov`}
+              src={`https://res.cloudinary.com/${cloudName}/video/upload/${CLOUDINARY_ASSETS.videos.hero}.mov`}
               type="video/quicktime"
             />
           </video>

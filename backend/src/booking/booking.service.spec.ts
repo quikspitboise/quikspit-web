@@ -20,10 +20,6 @@ describe('BookingService', () => {
     service = module.get<BookingService>(BookingService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   it('returns a pending payment result until a real Stripe flow exists', async () => {
     const booking = await service.createBooking({
       customerName: 'Customer',

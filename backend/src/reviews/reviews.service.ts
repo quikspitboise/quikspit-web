@@ -178,10 +178,10 @@ export class ReviewsService {
 
     for (const attempt of attempts) {
       try {
-        this.throwIfAborted(signal);
+        signal.throwIfAborted();
         const placeId = await attempt.method();
         if (placeId) {
-          this.throwIfAborted(signal);
+          signal.throwIfAborted();
           this.resolvedPlaceId = placeId;
           this.logger.debug(`Resolved Google Place ID via ${attempt.label}`);
           return placeId;
@@ -199,7 +199,7 @@ export class ReviewsService {
   }
 
   private async fetchJson(url: string, signal: AbortSignal): Promise<any> {
-    this.throwIfAborted(signal);
+    signal.throwIfAborted();
     const controller = new AbortController();
     const abortRequest = () => controller.abort(signal.reason);
 
@@ -224,14 +224,6 @@ export class ReviewsService {
     } finally {
       clearTimeout(timeout);
       signal.removeEventListener('abort', abortRequest);
-    }
-  }
-
-  private throwIfAborted(signal: AbortSignal): void {
-    if (signal.aborted) {
-      throw (
-        signal.reason ?? new Error('Google Reviews refresh deadline exceeded')
-      );
     }
   }
 
@@ -360,7 +352,7 @@ export class ReviewsService {
     work: () => Promise<T>,
     signal: AbortSignal,
   ): Promise<T> {
-    this.throwIfAborted(signal);
+    signal.throwIfAborted();
     return new Promise<T>((resolve, reject) => {
       const abort = () => {
         cleanup();

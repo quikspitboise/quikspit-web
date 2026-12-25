@@ -285,6 +285,11 @@ export function GalleryGrid({ items }: GalleryGridProps) {
   }, [])
   const onClose = useCallback(() => { setActiveIndex(null); setIsZoomed(false) }, [])
 
+  const step = useCallback((delta: 1 | -1) => {
+    setIsZoomed(false)
+    setActiveIndex((index) => (index == null ? index : Math.min(filteredItems.length - 1, Math.max(0, index + delta))))
+  }, [filteredItems.length])
+
   const handleDialogKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement
     if (
@@ -294,14 +299,12 @@ export function GalleryGrid({ items }: GalleryGridProps) {
 
     if (event.key === 'ArrowRight') {
       event.preventDefault()
-      setIsZoomed(false)
-      setActiveIndex((index) => (index == null ? index : Math.min(filteredItems.length - 1, index + 1)))
+      step(1)
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault()
-      setIsZoomed(false)
-      setActiveIndex((index) => (index == null ? index : Math.max(0, index - 1)))
+      step(-1)
     }
-  }, [filteredItems.length])
+  }, [step])
 
   // Pretty-print the category label
   const labelFor = (cat: string) => {
@@ -362,9 +365,7 @@ export function GalleryGrid({ items }: GalleryGridProps) {
                   const delta = touchDeltaXRef.current
                   const threshold = 60
                   if (Math.abs(delta) > threshold) {
-                    setIsZoomed(false)
-                    if (delta < 0) setActiveIndex((i) => (i == null ? i : Math.min(filteredItems.length - 1, i + 1)))
-                    else setActiveIndex((i) => (i == null ? i : Math.max(0, i - 1)))
+                    step(delta < 0 ? 1 : -1)
                   }
                   touchStartXRef.current = null
                   touchDeltaXRef.current = 0
@@ -382,7 +383,7 @@ export function GalleryGrid({ items }: GalleryGridProps) {
                     <button
                       type="button"
                       className="hidden sm:inline-flex items-center justify-center h-11 w-11 rounded-lg border border-white/10 text-neutral-300 hover:text-white hover:border-white/30 active:scale-95 transition-[color,border-color,transform] disabled:opacity-30 disabled:pointer-events-none"
-                      onClick={() => { setIsZoomed(false); setActiveIndex((i) => (i == null ? i : Math.max(0, i - 1))) }}
+                      onClick={() => step(-1)}
                       disabled={activeIndex === 0}
                       aria-label="Previous photo"
                     >
@@ -393,7 +394,7 @@ export function GalleryGrid({ items }: GalleryGridProps) {
                     <button
                       type="button"
                       className="hidden sm:inline-flex items-center justify-center h-11 w-11 rounded-lg border border-white/10 text-neutral-300 hover:text-white hover:border-white/30 active:scale-95 transition-[color,border-color,transform] disabled:opacity-30 disabled:pointer-events-none"
-                      onClick={() => { setIsZoomed(false); setActiveIndex((i) => (i == null ? i : Math.min(filteredItems.length - 1, i + 1))) }}
+                      onClick={() => step(1)}
                       disabled={activeIndex === filteredItems.length - 1}
                       aria-label="Next photo"
                     >
@@ -429,7 +430,6 @@ export function GalleryGrid({ items }: GalleryGridProps) {
                         afterUrl={activeItem.afterUrl}
                         altBefore={`${activeItem.altText || activeItem.title} - before detailing`}
                         altAfter={`${activeItem.altText || activeItem.title} - after detailing`}
-                        initialPosition={50}
                         imageFit="contain"
                         sizes="(max-width: 768px) 100vw, 90vw"
                       />
@@ -485,5 +485,3 @@ export function GalleryGrid({ items }: GalleryGridProps) {
     </>
   )
 }
-
-export default GalleryGrid

@@ -8,6 +8,7 @@ import {
 import { createClerkClient } from '@clerk/backend';
 import type { Request } from 'express';
 import { LoggerService } from '../common/logger.service';
+import { parseList } from '../common/parse-list';
 import type { ClerkSessionContext } from './auth.types';
 
 @Injectable()
@@ -38,7 +39,7 @@ export class AuthService {
       process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
     const secretKey = process.env.CLERK_SECRET_KEY;
     const jwtKey = process.env.CLERK_JWT_KEY;
-    const authorizedParties = this.getAuthorizedParties();
+    const authorizedParties = parseList(process.env.CLERK_AUTHORIZED_PARTIES);
 
     if (!token) {
       throw new UnauthorizedException('Authentication token is required');
@@ -90,15 +91,7 @@ export class AuthService {
       throw new UnauthorizedException('Authenticated user is missing');
     }
 
-    const sessionClaims = authObject.sessionClaims as
-      { azp?: string } | null | undefined;
-
-    return {
-      userId: authObject.userId,
-      sessionId: authObject.sessionId ?? null,
-      authorizedParty:
-        typeof sessionClaims?.azp === 'string' ? sessionClaims.azp : undefined,
-    };
+    return { userId: authObject.userId };
   }
 
   private toClerkRequest(request: Request): globalThis.Request {
@@ -137,7 +130,7 @@ export class AuthService {
   }
 
   ensureAdminUser(userId: string): void {
-    const adminUserIds = this.getAdminUserIds();
+    const adminUserIds = parseList(process.env.CLERK_ADMIN_USER_IDS);
 
     if (adminUserIds.length === 0) {
       this.logger.error('Clerk admin allowlist is not configured');
@@ -155,19 +148,5 @@ export class AuthService {
       );
       throw new NotFoundException('Resource not found');
     }
-  }
-
-  private getAdminUserIds(): string[] {
-    return (process.env.CLERK_ADMIN_USER_IDS || '')
-      .split(',')
-      .map((value) => value.trim())
-      .filter(Boolean);
-  }
-
-  private getAuthorizedParties(): string[] {
-    return (process.env.CLERK_AUTHORIZED_PARTIES || '')
-      .split(',')
-      .map((value) => value.trim())
-      .filter(Boolean);
   }
 }

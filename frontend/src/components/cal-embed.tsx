@@ -28,10 +28,6 @@ import { siteCopy } from '@/lib/content/fields';
 import { useSiteContent } from '@/components/content/site-content-context';
 import type { BookingSelection } from './booking/booking-data';
 
-// ============================================================================
-// CONFIGURATION - Modify these values to customize behavior
-// ============================================================================
-
 /**
  * Theme configuration for the Cal.com embed
  * Matches QuikSpit Shine's dark theme with red accents
@@ -46,26 +42,14 @@ const THEME_CONFIG = {
     hideEventTypeDetails: false,
 };
 
-// ============================================================================
-// TYPES
-// ============================================================================
-
 export interface CalEmbedProps {
     /** Priced booking selection from the wizard; it carries the Cal.com link. */
     selection?: BookingSelection | null;
-    /** Additional CSS classes */
-    className?: string;
-    /** Callback fired when the calendar embed is ready */
-    onReady?: () => void;
     /** Callback for an accepted booking with no outstanding payment step. */
     onBookingSuccessful?: () => void;
     /** Deposit amount configured by admin */
     depositAmount?: number;
 }
-
-// ============================================================================
-// UTILITY FUNCTIONS
-// ============================================================================
 
 /**
  * Format booking selection into a notes string for Cal.com
@@ -105,25 +89,8 @@ export function formatBookingNotes(selection: BookingSelection, depositAmount = 
     return lines.join('\n');
 }
 
-// ============================================================================
-// COMPONENT
-// ============================================================================
-
-/**
- * Cal.com inline booking embed with prefill support
- * 
- * @example
- * // Basic usage (direct booking)
- * <CalEmbed />
- * 
- * @example
- * // With pricing calculator selection
- * <CalEmbed selection={bookingSelection} />
- */
 export function CalEmbed({
     selection,
-    className = '',
-    onReady,
     onBookingSuccessful,
     depositAmount = 0,
 }: CalEmbedProps) {
@@ -191,7 +158,6 @@ export function CalEmbed({
             if (message.type === 'linkReady') {
                 window.clearTimeout(loadingTimeout);
                 setLoadFailed(false);
-                onReady?.();
             } else if (isConfirmedCalBooking(message.data)) {
                 onBookingSuccessful?.();
             }
@@ -216,10 +182,10 @@ export function CalEmbed({
             window.clearTimeout(loadingTimeout);
             window.removeEventListener('message', handleMessage);
         };
-    }, [embedKey, onReady, onBookingSuccessful]);
+    }, [embedKey, onBookingSuccessful]);
 
     return (
-        <div ref={containerRef} className={`cal-embed-container ${className}`}>
+        <div ref={containerRef} className="cal-embed-container">
             {/* Only render Cal component after API is initialized */}
             {readyEmbedKey === embedKey ? (
                 <Cal

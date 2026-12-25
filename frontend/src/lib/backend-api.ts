@@ -1,7 +1,6 @@
-import { env } from './env';
-
 export function getBackendApiBaseUrl(): string {
-  const trimmedBaseUrl = env.backendUrl.replace(/\/$/, '');
+  const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3001';
+  const trimmedBaseUrl = baseUrl.replace(/\/$/, '');
   return trimmedBaseUrl.endsWith('/api')
     ? trimmedBaseUrl
     : `${trimmedBaseUrl}/api`;

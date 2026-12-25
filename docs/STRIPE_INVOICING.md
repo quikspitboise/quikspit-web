@@ -100,7 +100,7 @@ GET /api/invoices/:id
 
 ## Configuration
 
-The invoice service has configurable defaults that can be changed at runtime:
+The invoice service uses these defaults, set in `src/invoice/invoice.service.ts`:
 
 | Setting | Default | Description |
 |---------|---------|-------------|

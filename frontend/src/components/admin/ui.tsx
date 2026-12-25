@@ -414,7 +414,6 @@ type ConfirmOptions = {
   title: string;
   body?: ReactNode;
   confirmLabel?: string;
-  cancelLabel?: string;
   tone?: 'danger' | 'primary';
 };
 
@@ -490,7 +489,7 @@ export function AdminFeedbackProvider({ children }: { children: ReactNode }) {
               {confirmState.body && <div className="mt-2 text-sm leading-relaxed text-neutral-400">{confirmState.body}</div>}
               <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <Button onClick={() => settle(false)} autoFocus>
-                  {confirmState.cancelLabel ?? 'Cancel'}
+                  Cancel
                 </Button>
                 <Button variant={confirmState.tone === 'danger' ? 'danger' : 'primary'} onClick={() => settle(true)}>
                   {confirmState.confirmLabel ?? 'Confirm'}

@@ -90,7 +90,6 @@ CLERK_SECRET_KEY=sk_test_...
 CLERK_ADMIN_USER_IDS=user_xxx,user_yyy
 NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=your-cloud-name
 NEXT_PUBLIC_CAL_USERNAME=your-calcom-username
-NEXT_PUBLIC_ENV=development
 ```
 
 **Backend** — `backend/.env`
@@ -183,7 +182,7 @@ See [the TypeScript toolchain](docs/TYPESCRIPT.md) for the native compiler and c
 ### Theming
 Dark theme with red accents — see [`.github/copilot-instructions.md`](.github/copilot-instructions.md)
 - Background: `brand-charcoal` (#1a1a1a)
-- Accent: `brand-red` (#ef4444)
+- Accent: `--brand-primary` (#ef4444)
 
 ### Security
 - Rate limiting: 10 req/min default (stricter on contact/booking)

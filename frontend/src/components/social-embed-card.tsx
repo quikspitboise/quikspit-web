@@ -5,7 +5,6 @@ interface SocialEmbedCardProps {
   handle: string;
   loading: boolean;
   children: React.ReactNode;
-  className?: string;
 }
 
 const platformConfig = {
@@ -29,11 +28,11 @@ const platformConfig = {
   },
 };
 
-export function SocialEmbedCard({ platform, handle, loading, children, className = '' }: SocialEmbedCardProps) {
+export function SocialEmbedCard({ platform, handle, loading, children }: SocialEmbedCardProps) {
   const config = platformConfig[platform];
 
   return (
-    <div className={`panel overflow-hidden flex flex-col ${className}`}>
+    <div className="panel overflow-hidden flex flex-col">
       <div className="flex items-center gap-3 px-5 py-4 border-b border-white/[0.06]">
         <div className="text-white">{config.icon}</div>
         <span className="font-semibold text-white">{handle}</span>

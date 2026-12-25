@@ -6,7 +6,6 @@
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 
-  --color-brand-red: #ef4444;
   --color-brand-charcoal: #0e0e0e;
   --color-brand-charcoal-light: #161616;
   --color-brand-gold: #f5b642;
@@ -31,9 +30,7 @@
   --background: #000000;
   --foreground: #f4f4f5;
   --brand-primary: #ef4444;
-  --accent: #dc2626;
   --panel: #0e0e0e;
-  --panel-raised: #161616;
   --line: rgba(255, 255, 255, 0.09);
   --line-strong: rgba(255, 255, 255, 0.16);
   --nav-bar-height: 72px;
@@ -93,9 +90,6 @@ body {
   letter-spacing: -0.02em;
   line-height: 0.95;
 }
-
-.text-balance { text-wrap: balance; }
-.text-pretty { text-wrap: pretty; }
 
 .tabular { font-variant-numeric: tabular-nums; }
 
@@ -178,14 +172,6 @@ body {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 1rem;
-}
-
-.glass-card-hover {
-  transition: border-color 0.25s ease, background-color 0.25s ease;
-}
-.glass-card-hover:hover {
-  border-color: var(--line-strong);
-  background: #121212;
 }
 
 /* ─── Buttons ──────────────────────────────────────────────── */

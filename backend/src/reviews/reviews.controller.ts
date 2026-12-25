@@ -1,13 +1,9 @@
 import { Controller, Get } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
-import { LoggerService } from '../common/logger.service';
 
 @Controller('reviews')
 export class ReviewsController {
-  constructor(
-    private readonly reviewsService: ReviewsService,
-    private readonly logger: LoggerService,
-  ) {}
+  constructor(private readonly reviewsService: ReviewsService) {}
 
   @Get()
   async getReviews() {

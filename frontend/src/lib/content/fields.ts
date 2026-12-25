@@ -61,7 +61,3 @@ export function fillTokens(text: string, values: TokenValues): string {
     .replaceAll('{surchargeRange}', values.surchargeRange ?? '{surchargeRange}')
     .replaceAll('{depositAmount}', values.depositAmount ?? '{depositAmount}')
 }
-
-export function isExternalHref(href: string): boolean {
-  return /^https:\/\//.test(href)
-}

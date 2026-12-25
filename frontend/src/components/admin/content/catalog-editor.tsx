@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { formatCents } from '@/lib/content/catalog';
+import { moveItem } from '@/lib/content/move-item';
 import { makeId } from '@/lib/content/validation';
 import type {
   CatalogAddon,
@@ -193,14 +194,6 @@ function ItemRow({
   );
 }
 
-function move<T>(items: T[], from: number, to: number): T[] {
-  if (to < 0 || to >= items.length) return items;
-  const next = [...items];
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item);
-  return next;
-}
-
 const replaceAt = <T,>(items: T[], index: number, item: T) => items.map((entry, i) => (i === index ? item : entry));
 
 /* ─── Validation ─── */
@@ -265,19 +258,7 @@ export function CatalogEditor({ currentUserId, previewTargets }: { currentUserId
   const setPackage = (index: number, next: CatalogPackage) => setCategory({ ...category, packages: replaceAt(category.packages, index, next) });
 
   const setService = (index: number, next: CeramicService) =>
-    update((current) => {
-      const previousId = current.ceramicServices[index].id;
-      return {
-        ...current,
-        ceramicServices: current.ceramicServices.map((service, i) =>
-          i === index
-            ? next
-            : service.includedCorrectionId === previousId && previousId !== next.id
-              ? { ...service, includedCorrectionId: next.id }
-              : service,
-        ),
-      };
-    });
+    update((current) => ({ ...current, ceramicServices: replaceAt(current.ceramicServices, index, next) }));
 
   const corrections = catalog.ceramicServices.filter((service) => service.kind === 'correction');
 
@@ -334,7 +315,7 @@ export function CatalogEditor({ currentUserId, previewTargets }: { currentUserId
               onToggleEnabled={(enabled) => setPackage(index, { ...pkg, enabled })}
               index={index}
               count={category.packages.length}
-              onMove={(to) => setCategory({ ...category, packages: move(category.packages, index, to) })}
+              onMove={(to) => setCategory({ ...category, packages: moveItem(category.packages, index, to) })}
               onRemove={
                 publishedIds.has(`package:${category.id}/${pkg.id}`) || category.packages.length === 1
                   ? undefined
@@ -417,7 +398,7 @@ export function CatalogEditor({ currentUserId, previewTargets }: { currentUserId
                 onToggleEnabled={(enabled) => setSize({ ...size, enabled })}
                 index={index}
                 count={catalog.vehicleSizes.length}
-                onMove={(to) => update((current) => ({ ...current, vehicleSizes: move(current.vehicleSizes, index, to) }))}
+                onMove={(to) => update((current) => ({ ...current, vehicleSizes: moveItem(current.vehicleSizes, index, to) }))}
                 onRemove={
                   publishedIds.has(`size:${size.id}`)
                     ? undefined
@@ -468,7 +449,7 @@ export function CatalogEditor({ currentUserId, previewTargets }: { currentUserId
                 onToggleEnabled={(enabled) => setAddon({ ...addon, enabled })}
                 index={index}
                 count={catalog.addons.length}
-                onMove={(to) => update((current) => ({ ...current, addons: move(current.addons, index, to) }))}
+                onMove={(to) => update((current) => ({ ...current, addons: moveItem(current.addons, index, to) }))}
                 onRemove={
                   publishedIds.has(`addon:${addon.id}`)
                     ? undefined
@@ -528,7 +509,7 @@ export function CatalogEditor({ currentUserId, previewTargets }: { currentUserId
                 onToggleEnabled={(enabled) => setService(index, { ...service, enabled })}
                 index={index}
                 count={catalog.ceramicServices.length}
-                onMove={(to) => update((current) => ({ ...current, ceramicServices: move(current.ceramicServices, index, to) }))}
+                onMove={(to) => update((current) => ({ ...current, ceramicServices: moveItem(current.ceramicServices, index, to) }))}
                 onRemove={
                   isPublished || catalog.ceramicServices.some((item) => item.includedCorrectionId === service.id)
                     ? undefined

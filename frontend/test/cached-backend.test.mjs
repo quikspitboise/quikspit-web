@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import ts from 'typescript';
+import { loadModule } from './helpers/load-module.mjs';
 
 const require = createRequire(import.meta.url);
 // The Next.js server sets this global before loading its own modules.
@@ -11,11 +10,6 @@ globalThis.AsyncLocalStorage ??= AsyncLocalStorage;
 const { unstable_cache } = require('next/cache');
 const { workAsyncStorage } = require('next/dist/server/app-render/work-async-storage.external');
 const { workUnitAsyncStorage } = require('next/dist/server/app-render/work-unit-async-storage.external');
-
-const { outputText } = ts.transpileModule(
-  readFileSync(new URL('../src/lib/server/cached-backend.ts', import.meta.url), 'utf8'),
-  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
-);
 
 // Runs the real unstable_cache against an in-memory store, because serving the
 // old value when a refresh throws is Next.js behaviour this module relies on.
@@ -39,22 +33,16 @@ function fixture() {
       },
     },
   };
-  const exports = {};
-  new Function('require', 'exports', 'fetch', outputText)(
-    (name) => {
-      assert.ok(Object.hasOwn(modules, name), `Unexpected import: ${name}`);
-      return modules[name];
-    },
-    exports,
-    (_url, init) => state.respond(init),
-  );
+  const { assertFallbackAllowed, readCachedBackend } = loadModule('../src/lib/server/cached-backend.ts', modules, {
+    fetch: (_url, init) => state.respond(init),
+  });
 
   /** One static render of a page that reads the backend. */
   const render = async () => {
     const page = { type: 'prerender-legacy', phase: 'render', revalidate: 300, tags: null };
     const work = { route: '/pricing', incrementalCache };
     const result = await workAsyncStorage.run(work, () => workUnitAsyncStorage.run(page, () =>
-      exports.readCachedBackend('/content', {
+      readCachedBackend('/content', {
         revalidate: 300,
         tags: ['site-content'],
         parse: (data) => {
@@ -65,7 +53,7 @@ function fixture() {
     await Promise.all(Object.values(work.pendingRevalidates ?? {}));
     return { ...result, revalidate: page.revalidate, tags: page.tags };
   };
-  return { render, state, signals, assertFallbackAllowed: exports.assertFallbackAllowed };
+  return { render, state, signals, assertFallbackAllowed };
 }
 
 const FAILURES = {

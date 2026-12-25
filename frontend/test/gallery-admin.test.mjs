@@ -1,55 +1,30 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { after, before, test } from 'node:test';
-import { chromium } from '@playwright/test';
-import ts from 'typescript';
+import { test } from 'node:test';
+import { moduleSource, packageSource, reactSources, requireScript, launchBrowser } from './helpers/browser-fixture.mjs';
 
 const require = createRequire(import.meta.url);
-const sources = {};
-const packageSource = (name, file, from = require) => readFileSync(join(dirname(from.resolve(name)), file), 'utf8');
-sources.react = packageSource('react', 'cjs/react.development.js');
-sources['react/jsx-runtime'] = packageSource('react', 'cjs/react-jsx-runtime.development.js');
-sources['react-dom'] = packageSource('react-dom', 'cjs/react-dom.development.js');
-sources['react-dom/client'] = packageSource('react-dom', 'cjs/react-dom-client.development.js');
-sources.scheduler = packageSource('scheduler', 'cjs/scheduler.development.js', createRequire(require.resolve('react-dom/client')));
+const sources = reactSources();
 sources['@dnd-kit/core'] = packageSource('@dnd-kit/core', 'core.cjs.development.js');
 sources['@dnd-kit/sortable'] = packageSource('@dnd-kit/sortable', 'sortable.cjs.development.js');
 sources['@dnd-kit/utilities'] = packageSource('@dnd-kit/utilities', 'utilities.cjs.development.js');
 sources['@dnd-kit/accessibility'] = packageSource('@dnd-kit/accessibility', 'accessibility.cjs.development.js', createRequire(require.resolve('@dnd-kit/core')));
 
-function moduleSource(name, path) {
-  sources[name] = ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText;
-}
-
 // The real gallery admin runs in Chromium. Only the network and CldImage are
 // replaced; the stand-in image counts its renders.
-moduleSource('gallery-admin', '../src/components/admin/gallery/gallery-admin.tsx');
-moduleSource('./image-picker', '../src/components/admin/gallery/image-picker.tsx');
-moduleSource('./tag-input', '../src/components/admin/gallery/tag-input.tsx');
-moduleSource('./gallery-requests', '../src/components/admin/gallery/gallery-requests.ts');
-moduleSource('../ui', '../src/components/admin/ui.tsx');
-moduleSource('@/lib/cloudinary-upload', '../src/lib/cloudinary-upload.ts');
-moduleSource('@/lib/content/validation', '../src/lib/content/validation.ts');
+sources['gallery-admin'] = moduleSource('../src/components/admin/gallery/gallery-admin.tsx');
+sources['./image-picker'] = moduleSource('../src/components/admin/gallery/image-picker.tsx');
+sources['./tag-input'] = moduleSource('../src/components/admin/gallery/tag-input.tsx');
+sources['./gallery-requests'] = moduleSource('../src/components/admin/gallery/gallery-requests.ts');
+sources['../ui'] = moduleSource('../src/components/admin/ui.tsx');
+sources['@/lib/cloudinary-upload'] = moduleSource('../src/lib/cloudinary-upload.ts');
+sources['@/lib/content/validation'] = moduleSource('../src/lib/content/validation.ts');
 sources['next-cloudinary'] = `
   const React = require('react');
   exports.CldImage = ({ src, alt }) => { window.imageRenders++; return React.createElement('img', { alt, 'data-src': src }); };
 `;
 
-const script = `
-  const sources = ${JSON.stringify(sources)};
-  const cache = {};
-  function testRequire(name) {
-    if (!sources[name]) throw new Error('Unexpected fixture import: ' + name);
-    if (!cache[name]) {
-      const module = cache[name] = { exports: {} };
-      new Function('require', 'exports', 'module', 'process', sources[name])(testRequire, module.exports, module, { env: { NODE_ENV: 'development' } });
-    }
-    return cache[name].exports;
-  }
+const script = requireScript(sources) + `
   const React = testRequire('react');
   const items = Array.from({ length: 6 }, (_, index) => ({
     id: 'p' + index, title: 'Photo ' + index, description: '', altText: '', categories: ['showcase'], tags: [],
@@ -88,14 +63,10 @@ const script = `
     .render(React.createElement(AdminFeedbackProvider, null, React.createElement(GalleryAdmin, { initialItems: items })));
 `;
 
-let browser;
-before(async () => {
-  browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
-});
-after(async () => { await browser?.close(); });
+const newPage = launchBrowser();
 
 async function openGallery(t) {
-  const page = await browser.newPage();
+  const page = await newPage();
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));

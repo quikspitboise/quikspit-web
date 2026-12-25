@@ -6,7 +6,7 @@ import { GALLERY_ITEMS } from '@/data/gallery';
 import { buildBackendApiUrl } from '../backend-api';
 import { createTimeoutSignal } from '../fetch-with-timeout';
 import type { GalleryAdminItem, GalleryItem } from '../gallery';
-import { getAdminApiAuth } from './admin-auth';
+import { adminFetch, getAdminApiAuth } from './admin-auth';
 import { assertFallbackAllowed, readCachedBackend } from './cached-backend';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -31,7 +31,7 @@ function isSameOriginUrl(candidate: string, expectedOrigin: string): boolean {
   }
 }
 
-function validateAdminMutationOrigin(request: Request): NextResponse | null {
+export function validateAdminMutationOrigin(request: Request): NextResponse | null {
   const requestOrigin = new URL(request.url).origin;
   const originHeader = request.headers.get('origin');
 
@@ -80,27 +80,7 @@ export const fetchPublicGalleryItems = cache(async (): Promise<PublicGalleryItem
 });
 
 export async function fetchAdminGalleryItems(): Promise<GalleryAdminItem[]> {
-  const adminAuth = await getAdminApiAuth();
-  if (!adminAuth) {
-    throw new Error('Admin session is required');
-  }
-
-  const response = await fetch(buildBackendApiUrl('/gallery/admin/items'), {
-    cache: 'no-store',
-    signal: createTimeoutSignal(),
-    headers: {
-      Authorization: `Bearer ${adminAuth.token}`,
-      Accept: 'application/json',
-    },
-  });
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(
-      `Failed to fetch admin gallery items (${response.status}): ${body.slice(0, 300)}`,
-    );
-  }
-
+  const response = await adminFetch('/gallery/admin/items', 'admin gallery items');
   const data = (await response.json()) as { items: GalleryAdminItem[] };
   return data.items;
 }

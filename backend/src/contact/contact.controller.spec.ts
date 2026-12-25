@@ -28,10 +28,6 @@ describe('ContactController', () => {
     controller = module.get<ContactController>(ContactController);
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
   it('sends the email without waiting for the photo upload', async () => {
     let finishUpload!: (record: object) => void;
     contactServiceMock.saveContactForm.mockReturnValue(

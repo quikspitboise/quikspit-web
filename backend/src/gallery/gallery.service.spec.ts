@@ -13,7 +13,6 @@ describe('GalleryService', () => {
   };
 
   const cloudinaryMock = {
-    uploadBuffer: vi.fn(),
     deleteFile: vi.fn(),
   };
 
@@ -61,7 +60,6 @@ describe('GalleryService', () => {
       },
     });
 
-    expect(cloudinaryMock.uploadBuffer).not.toHaveBeenCalled();
     expect(repositoryMock.save).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Wheel detail',

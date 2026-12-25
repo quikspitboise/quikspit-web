@@ -1,37 +1,12 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { getAdminApiAuth } from '@/lib/server/admin-auth';
+import { validateAdminMutationOrigin } from '@/lib/server/gallery-api';
 
 export const dynamic = 'force-dynamic';
 
 const UPLOAD_FOLDER = 'quikspit/gallery';
 const ALLOWED_FORMATS = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'];
-
-function isSameOriginUrl(candidate: string, expectedOrigin: string): boolean {
-  try {
-    return new URL(candidate).origin === expectedOrigin;
-  } catch {
-    return false;
-  }
-}
-
-function validateAdminMutationOrigin(request: Request): NextResponse | null {
-  const requestOrigin = new URL(request.url).origin;
-  const originHeader = request.headers.get('origin');
-
-  if (originHeader) {
-    return originHeader === requestOrigin
-      ? null
-      : NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
-
-  const refererHeader = request.headers.get('referer');
-  if (refererHeader && isSameOriginUrl(refererHeader, requestOrigin)) {
-    return null;
-  }
-
-  return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-}
 
 function signUploadParams(
   params: Record<string, string | number | boolean>,

@@ -11,12 +11,10 @@ import {
   canonicalHttpsRedirect,
   configureProxyTrust,
 } from './common/http-policy';
+import { parseList } from './common/parse-list';
 
 function getAllowedOrigins(): string[] {
-  const configuredOrigins = (process.env.ALLOWED_ORIGINS || '')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  const configuredOrigins = parseList(process.env.ALLOWED_ORIGINS);
 
   if (configuredOrigins.length > 0) {
     return configuredOrigins;

@@ -220,11 +220,6 @@ export function useContentDocument<T extends ContentValue>(key: string, label: s
     [accept, confirm, dirty, doc, key, notify, run],
   );
 
-  /** Conflict: take the latest saved version and drop local edits. */
-  const takeTheirs = useCallback(async () => {
-    await load();
-  }, [load]);
-
   /** Conflict: save local edits over the latest version, on purpose. */
   const keepMine = useCallback(async () => {
     if (!draft) return;
@@ -264,7 +259,6 @@ export function useContentDocument<T extends ContentValue>(key: string, label: s
     publish,
     discard,
     restore,
-    takeTheirs,
     keepMine,
   };
 }

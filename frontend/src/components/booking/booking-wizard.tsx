@@ -7,6 +7,7 @@ import {
   calculateQuote,
   correctionOptions,
   defaultVehicleSize,
+  includedCorrection,
   normalizeSelection,
   publicAddons,
   publicCategories,
@@ -55,10 +56,6 @@ function CalEmbed(props: ComponentProps<typeof LazyCalEmbed>) {
   return <Embed {...props} />
 }
 
-// ============================================================================
-// TYPES
-// ============================================================================
-
 interface BookingWizardProps {
   catalog: CatalogContent
   /** Published catalog revision; quotes against an older one are rejected. */
@@ -84,12 +81,6 @@ interface StepDef {
 const EARLY_PRICE_CHECK_DELAY_MS = 500
 /** Older checks are repeated, in case prices were published meanwhile. */
 const PRICE_CHECK_MAX_AGE_MS = 60_000
-
-type PackageRef = { categoryId: string; packageId: string }
-
-// ============================================================================
-// COMPONENT
-// ============================================================================
 
 export function BookingWizard({
   catalog,
@@ -127,9 +118,6 @@ export function BookingWizard({
   const selectedPackage = categories
     .find((category) => category.id === selection.categoryId)
     ?.packages.find((pkg) => pkg.id === selection.packageId)
-  const packageRef: PackageRef | null = selectedPackage
-    ? { categoryId: selection.categoryId, packageId: selection.packageId }
-    : null
   const ceramicEnabled = Boolean(selectedPackage?.ceramicEligible) && hasCeramicServices
 
   const steps = useMemo<StepDef[]>(() => {
@@ -226,19 +214,8 @@ export function BookingWizard({
     [steps.length, scrollToTop]
   )
 
-  const goNext = useCallback(() => {
-    if (currentStepIndex < steps.length - 1) {
-      setCurrentStepIndex((i) => i + 1)
-      scrollToTop()
-    }
-  }, [currentStepIndex, steps.length, scrollToTop])
-
-  const goBack = useCallback(() => {
-    if (currentStepIndex > 0) {
-      setCurrentStepIndex((i) => i - 1)
-      scrollToTop()
-    }
-  }, [currentStepIndex, scrollToTop])
+  const goNext = () => goToStep(currentStepIndex + 1)
+  const goBack = () => goToStep(currentStepIndex - 1)
 
   const canAdvance = currentStep?.id === 'vehicle'
     ? Boolean(selection.vehicleSizeId)
@@ -301,7 +278,7 @@ export function BookingWizard({
             {currentStep?.id === 'package' && (
               <PackageStep
                 categories={categories}
-                selected={packageRef}
+                selected={selection}
                 sizeAddCents={sizeAddCents}
                 onSelect={(ref) => update(ref)}
               />
@@ -319,9 +296,7 @@ export function BookingWizard({
               <CeramicStep
                 coatings={publicCeramicServices(catalog, 'coating')}
                 corrections={correctionOptions(catalog, coating)}
-                includedCorrection={coating?.includedCorrectionId
-                  ? catalog.ceramicServices.find((service) => service.id === coating.includedCorrectionId)
-                  : undefined}
+                includedCorrection={includedCorrection(catalog, coating)}
                 coatingId={selection.coatingId}
                 correctionId={selection.correctionId}
                 onSelectCoating={(coatingId) => update({ coatingId })}

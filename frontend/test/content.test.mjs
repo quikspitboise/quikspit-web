@@ -1,25 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import ts from 'typescript';
+import { loadModule } from './helpers/load-module.mjs';
 
 const require = createRequire(import.meta.url);
-
-// Exercise the actual TypeScript modules without loading React or Next.
-function loadModule(path, modules = {}, globals = {}) {
-  const source = readFileSync(new URL(path, import.meta.url), 'utf8');
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, experimentalDecorators: true },
-  });
-  const exports = {};
-  const names = Object.keys(globals);
-  new Function('require', 'exports', ...names, outputText)((name) => {
-    assert.ok(Object.hasOwn(modules, name), `Unexpected import: ${name}`);
-    return modules[name];
-  }, exports, ...names.map((name) => globals[name]));
-  return exports;
-}
 
 const { FALLBACK_CONTENT } = loadModule('../src/lib/content/fallback-content.ts');
 const { INITIAL_CONTENT_V1 } = loadModule('../../backend/src/content/content-seed.v1.ts');
