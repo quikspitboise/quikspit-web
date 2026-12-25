@@ -1,20 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import ts from 'typescript';
-
-function loadModule(path, modules = {}) {
-  const source = readFileSync(new URL(path, import.meta.url), 'utf8');
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  });
-  const exports = {};
-  new Function('require', 'exports', outputText)((name) => {
-    assert.ok(Object.hasOwn(modules, name), `Unexpected import: ${name}`);
-    return modules[name];
-  }, exports);
-  return exports;
-}
+import { loadModule } from './helpers/load-module.mjs';
 
 test('reviews cache successful data by TTL and retries an unavailable provider', async () => {
   const reviews = loadModule('../src/lib/reviews.ts', {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { moveItem } from '@/lib/content/move-item';
 import { pageKey, pagePath, type AdminDocumentSummary, type PageContent, type PageSection } from '@/lib/content/types';
 import {
   ArrowIcon,
@@ -148,13 +149,7 @@ function PageEditor({
     }));
 
   const moveSection = (from: number, to: number) =>
-    update((current) => {
-      if (to < 0 || to >= current.sections.length) return current;
-      const sections = [...current.sections];
-      const [moved] = sections.splice(from, 1);
-      sections.splice(to, 0, moved);
-      return { ...current, sections };
-    });
+    update((current) => ({ ...current, sections: moveItem(current.sections, from, to) }));
 
   return (
     <DocumentShell

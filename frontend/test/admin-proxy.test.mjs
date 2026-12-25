@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import ts from 'typescript';
+import { loadModule } from './helpers/load-module.mjs';
 
 const require = createRequire(import.meta.url);
 const { NextResponse } = require('next/server');
-const source = readFileSync(new URL('../src/lib/server/gallery-api.ts', import.meta.url), 'utf8');
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-});
 
 // Load the actual server helper with isolated auth and network dependencies.
 // This avoids starting Next or reaching Clerk and the deployed backend.
@@ -28,17 +23,11 @@ function fixture({ authenticated = true, upstream = async () => new Response('{}
     },
     './cached-backend': {},
   };
-  const exports = {};
-  new Function('require', 'exports', 'fetch', 'console', outputText)(
-    (name) => {
-      assert.ok(Object.hasOwn(modules, name), `Unexpected import: ${name}`);
-      return modules[name];
-    },
-    exports,
-    async (...args) => { requests.push(args); return upstream(...args); },
-    { error: (...args) => logs.push(args) },
-  );
-  return { proxy: exports.proxyAdminRequest, requests, logs };
+  const { proxyAdminRequest } = loadModule('../src/lib/server/gallery-api.ts', modules, {
+    fetch: async (...args) => { requests.push(args); return upstream(...args); },
+    console: { error: (...args) => logs.push(args) },
+  });
+  return { proxy: proxyAdminRequest, requests, logs };
 }
 
 function request(headers = { Origin: 'https://site.example' }) {

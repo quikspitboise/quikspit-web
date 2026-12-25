@@ -1,10 +1,8 @@
 import type { Request, Response, NextFunction, Express } from 'express';
+import { parseList } from './parse-list';
 
 export function configureProxyTrust(app: Express): void {
-  const proxies = (process.env.TRUST_PROXY || '')
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean);
+  const proxies = parseList(process.env.TRUST_PROXY);
   // An address allowlist is safe on variable-length ingress paths. Hop counts
   // and trust-all cannot distinguish a direct request from the intended proxy.
   if (proxies.some((value) => /^(true|false|\d+)$/i.test(value))) {

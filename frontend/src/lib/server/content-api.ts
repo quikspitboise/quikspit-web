@@ -2,8 +2,6 @@ import 'server-only';
 
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
-import { buildBackendApiUrl } from '../backend-api';
-import { createTimeoutSignal } from '../fetch-with-timeout';
 import { FALLBACK_CONTENT } from '../content/fallback-content';
 import {
   pageKey,
@@ -16,7 +14,7 @@ import {
   type PublicDocument,
   type SiteContent,
 } from '../content/types';
-import { getAdminApiAuth } from './admin-auth';
+import { adminFetch } from './admin-auth';
 import { assertFallbackAllowed, readCachedBackend } from './cached-backend';
 
 /** Every published read carries this tag; publishing expires it. */
@@ -82,37 +80,19 @@ export async function getPublishedPage(slug: string) {
   return { content, page };
 }
 
-async function adminFetch(path: string): Promise<Response> {
-  const adminAuth = await getAdminApiAuth();
-  if (!adminAuth) throw new Error('Admin session is required');
-
-  return fetch(buildBackendApiUrl(path), {
-    cache: 'no-store',
-    signal: createTimeoutSignal(),
-    headers: {
-      Authorization: `Bearer ${adminAuth.token}`,
-      Accept: 'application/json',
-    },
-  });
-}
-
 export async function fetchAdminContentSummaries(): Promise<AdminDocumentSummary[]> {
-  const response = await adminFetch('/content/admin/documents');
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Failed to fetch content documents (${response.status}): ${body.slice(0, 300)}`);
-  }
+  const response = await adminFetch('/content/admin/documents', 'content documents');
   const data = (await response.json()) as { documents: AdminDocumentSummary[] };
   return data.documents;
 }
 
 export async function fetchAdminDocument<T extends AdminDocument>(key: string): Promise<T | null> {
-  const response = await adminFetch(`/content/admin/documents/${encodeURIComponent(key)}`);
+  const response = await adminFetch(
+    `/content/admin/documents/${encodeURIComponent(key)}`,
+    `content document ${key}`,
+    { allowNotFound: true },
+  );
   if (response.status === 404) return null;
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Failed to fetch content document ${key} (${response.status}): ${body.slice(0, 300)}`);
-  }
   return (await response.json()) as T;
 }
 

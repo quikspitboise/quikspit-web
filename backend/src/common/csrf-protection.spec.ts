@@ -107,7 +107,6 @@ describe('CSRF policy over HTTP', () => {
         {
           provide: InvoiceService,
           useValue: {
-            isAvailable: () => true,
             createInvoice: vi.fn().mockResolvedValue({ id: 'in_local' }),
             sendInvoice: vi.fn().mockResolvedValue({ id: 'in_local' }),
           },
@@ -135,7 +134,6 @@ describe('CSRF policy over HTTP', () => {
       }
       return {
         userId: token === 'admin-token' ? 'admin-local' : 'member-local',
-        sessionId: 'session-local',
       };
     });
 

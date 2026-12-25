@@ -32,27 +32,3 @@ export const AppDataSource = new DataSource({
   migrations: DATABASE_MIGRATIONS,
   subscribers: [],
 });
-
-export const initializeDatabase = async () => {
-  try {
-    if (!AppDataSource.isInitialized) {
-      await AppDataSource.initialize();
-      console.log('✅ Database connection established successfully');
-    }
-  } catch (error) {
-    console.error('Database connection failed');
-    throw error;
-  }
-};
-
-export const closeDatabase = async () => {
-  try {
-    if (AppDataSource.isInitialized) {
-      await AppDataSource.destroy();
-      console.log('✅ Database connection closed successfully');
-    }
-  } catch (error) {
-    console.error('Error closing database connection');
-    throw error;
-  }
-};

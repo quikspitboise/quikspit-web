@@ -12,9 +12,6 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
-/**
- * Individual line item for an invoice
- */
 export class InvoiceLineItemDto {
   @IsString()
   @IsNotEmpty()
@@ -30,9 +27,6 @@ export class InvoiceLineItemDto {
   quantity?: number; // defaults to 1
 }
 
-/**
- * DTO for creating a Stripe invoice
- */
 export class CreateInvoiceDto {
   @IsString()
   @IsNotEmpty()
@@ -78,9 +72,6 @@ export class CreateInvoiceDto {
   createAsDraft?: boolean; // if true, creates draft instead of sending
 }
 
-/**
- * DTO for sending/finalizing a draft invoice
- */
 export class SendInvoiceRequestDto {
   @IsOptional()
   @IsBoolean()

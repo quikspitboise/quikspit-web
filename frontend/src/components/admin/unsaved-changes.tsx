@@ -4,7 +4,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 type UnsavedRegistry = {
   set: (id: string, dirty: boolean) => void;
-  hasUnsaved: boolean;
   dirtyIds: ReadonlySet<string>;
 };
 
@@ -37,7 +36,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [hasUnsaved]);
 
-  const value = useMemo(() => ({ set, hasUnsaved, dirtyIds }), [set, hasUnsaved, dirtyIds]);
+  const value = useMemo(() => ({ set, dirtyIds }), [set, dirtyIds]);
   return <UnsavedContext.Provider value={value}>{children}</UnsavedContext.Provider>;
 }
 
@@ -50,7 +49,7 @@ export function useUnsavedChanges(id: string, dirty: boolean) {
   }, [set, id, dirty]);
 }
 
-export function useHasUnsavedChanges(id?: string) {
+export function useHasUnsavedChanges(id: string) {
   const registry = useContext(UnsavedContext);
-  return (id === undefined ? registry?.hasUnsaved : registry?.dirtyIds.has(id)) ?? false;
+  return registry?.dirtyIds.has(id) ?? false;
 }

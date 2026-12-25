@@ -47,7 +47,6 @@ type StripeInvoice = Awaited<ReturnType<StripeClient['invoices']['retrieve']>>;
 @Controller('webhooks/stripe')
 export class StripeWebhookController {
   private stripe: StripeClient | null = null;
-  private isStripeConfigured: boolean = false;
 
   constructor(private readonly logger: LoggerService) {
     // Initialize Stripe with secret key from environment (optional for now)
@@ -55,18 +54,15 @@ export class StripeWebhookController {
       this.logger.warn(
         'STRIPE_SECRET_KEY is not configured - Stripe webhooks will not be available',
       );
-      this.isStripeConfigured = false;
     } else {
       try {
         this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-        this.isStripeConfigured = true;
         this.logger.log('Stripe webhook controller initialized successfully');
       } catch (error) {
         this.logger.error(
           'Failed to initialize Stripe',
           error instanceof Error ? error.message : '',
         );
-        this.isStripeConfigured = false;
       }
     }
   }
@@ -78,7 +74,7 @@ export class StripeWebhookController {
     @Headers('stripe-signature') signature: string,
   ) {
     // Check if Stripe is configured
-    if (!this.isStripeConfigured || !this.stripe) {
+    if (!this.stripe) {
       this.logger.warn('Webhook received but Stripe is not configured');
       throw new BadRequestException('Stripe webhooks are not configured');
     }
@@ -153,9 +149,6 @@ export class StripeWebhookController {
     return { received: true };
   }
 
-  /**
-   * Handle successful payment
-   */
   private async handlePaymentIntentSucceeded(
     paymentIntent: StripePaymentIntent,
   ) {
@@ -168,14 +161,8 @@ export class StripeWebhookController {
     });
 
     // TODO: Update booking status in database
-    // Example:
-    // await this.bookingService.updateBookingStatus(bookingId, 'confirmed');
-    // await this.bookingService.sendConfirmationEmail(bookingId);
   }
 
-  /**
-   * Handle failed payment
-   */
   private async handlePaymentIntentFailed(paymentIntent: StripePaymentIntent) {
     const bookingId = paymentIntent.metadata.bookingId;
 
@@ -186,14 +173,8 @@ export class StripeWebhookController {
     });
 
     // TODO: Update booking status and notify customer
-    // Example:
-    // await this.bookingService.updateBookingStatus(bookingId, 'payment_failed');
-    // await this.emailService.sendPaymentFailedEmail(bookingId);
   }
 
-  /**
-   * Handle completed checkout session
-   */
   private async handleCheckoutSessionCompleted(session: StripeCheckoutSession) {
     const bookingId = session.metadata?.bookingId;
 
@@ -204,13 +185,8 @@ export class StripeWebhookController {
     });
 
     // TODO: Confirm booking and send confirmation
-    // Example:
-    // await this.bookingService.confirmBooking(bookingId);
   }
 
-  /**
-   * Handle paid invoice
-   */
   private async handleInvoicePaid(invoice: StripeInvoice) {
     const bookingId = invoice.metadata?.bookingId;
 
@@ -222,14 +198,8 @@ export class StripeWebhookController {
     });
 
     // TODO: Update booking status to fully paid
-    // Example:
-    // await this.bookingService.updateBookingStatus(bookingId, 'paid');
-    // await this.emailService.sendPaymentConfirmation(bookingId);
   }
 
-  /**
-   * Handle failed invoice payment
-   */
   private async handleInvoicePaymentFailed(invoice: StripeInvoice) {
     const bookingId = invoice.metadata?.bookingId;
 
@@ -241,7 +211,5 @@ export class StripeWebhookController {
     });
 
     // TODO: Notify admin and customer about failed payment
-    // Example:
-    // await this.emailService.sendInvoicePaymentFailed(bookingId);
   }
 }

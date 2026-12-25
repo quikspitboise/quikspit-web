@@ -62,7 +62,7 @@ The project uses `next-cloudinary` for optimized image and video delivery:
 
 ```tsx
 import { CldImage, CldVideoPlayer } from 'next-cloudinary';
-import { CLOUDINARY_ASSETS } from '@/lib/cloudinary';
+import { CLOUDINARY_ASSETS } from '@/lib/cloudinary-assets';
 
 // Image
 <CldImage

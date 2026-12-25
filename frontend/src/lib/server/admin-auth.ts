@@ -2,6 +2,8 @@ import 'server-only';
 
 import { auth } from '@clerk/nextjs/server';
 import { notFound } from 'next/navigation';
+import { buildBackendApiUrl } from '../backend-api';
+import { createTimeoutSignal } from '../fetch-with-timeout';
 
 function getAdminUserIds(): string[] {
   return (process.env.CLERK_ADMIN_USER_IDS || '')
@@ -59,4 +61,29 @@ export async function getAdminApiAuth(): Promise<{
     userId,
     token,
   };
+}
+
+/** Authenticated backend read. Throws on a failed response, except a 404 when `allowNotFound` is set. */
+export async function adminFetch(
+  path: string,
+  label: string,
+  { allowNotFound = false } = {},
+): Promise<Response> {
+  const adminAuth = await getAdminApiAuth();
+  if (!adminAuth) throw new Error('Admin session is required');
+
+  const response = await fetch(buildBackendApiUrl(path), {
+    cache: 'no-store',
+    signal: createTimeoutSignal(),
+    headers: {
+      Authorization: `Bearer ${adminAuth.token}`,
+      Accept: 'application/json',
+    },
+  });
+
+  if (!response.ok && !(allowNotFound && response.status === 404)) {
+    const body = await response.text();
+    throw new Error(`Failed to fetch ${label} (${response.status}): ${body.slice(0, 300)}`);
+  }
+  return response;
 }

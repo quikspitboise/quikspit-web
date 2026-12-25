@@ -20,17 +20,6 @@ import { LoggerService } from '../common/logger.service';
 import { AdminAllowlistGuard } from '../auth/admin-allowlist.guard';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 
-/**
- * Invoice Controller
- *
- * REST endpoints for creating and managing Stripe invoices.
- *
- * Endpoints:
- * - POST /api/invoices - Create a new invoice (draft or send immediately)
- * - POST /api/invoices/:id/send - Finalize and send a draft invoice
- * - GET /api/invoices/:id - Retrieve invoice details
- * - GET /api/invoices/config - Get current invoice configuration
- */
 @Controller('invoices')
 @UseGuards(ClerkAuthGuard, AdminAllowlistGuard)
 export class InvoiceController {
@@ -54,12 +43,6 @@ export class InvoiceController {
       createAsDraft: dto.createAsDraft,
     });
 
-    if (!this.invoiceService.isAvailable()) {
-      throw new BadRequestException(
-        'Invoice service is not available. Check Stripe configuration.',
-      );
-    }
-
     const result = await this.invoiceService.createInvoice(dto);
 
     return {
@@ -72,9 +55,6 @@ export class InvoiceController {
     };
   }
 
-  /**
-   * Finalize and send a draft invoice
-   */
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post(':id/send')
   @HttpCode(HttpStatus.OK)
@@ -83,12 +63,6 @@ export class InvoiceController {
     @Body() body: SendInvoiceRequestDto,
   ) {
     this.logger.log('Sending invoice', { invoiceId });
-
-    if (!this.invoiceService.isAvailable()) {
-      throw new BadRequestException(
-        'Invoice service is not available. Check Stripe configuration.',
-      );
-    }
 
     const dto: SendInvoiceDto = {
       invoiceId,
@@ -104,9 +78,6 @@ export class InvoiceController {
     };
   }
 
-  /**
-   * Get current invoice configuration
-   */
   @Get('config')
   getConfig() {
     return {
@@ -120,12 +91,6 @@ export class InvoiceController {
     @Param('id') invoiceId: string,
   ): Promise<{ success: boolean; data: InvoiceDetails }> {
     this.logger.log('Retrieving invoice', { invoiceId });
-
-    if (!this.invoiceService.isAvailable()) {
-      throw new BadRequestException(
-        'Invoice service is not available. Check Stripe configuration.',
-      );
-    }
 
     const invoice = await this.invoiceService.getInvoice(invoiceId);
 

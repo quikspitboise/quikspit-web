@@ -46,10 +46,6 @@ export function formatCents(cents: number): string {
     : `$${dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-export function dollarsToCents(dollars: number): number {
-  return Math.round(dollars * 100)
-}
-
 /** Enabled categories that still have at least one enabled package. */
 export function publicCategories(catalog: CatalogContent): CatalogCategory[] {
   return catalog.categories
@@ -92,12 +88,6 @@ export function categoryFromPriceCents(catalog: CatalogContent, categoryId: stri
   return Math.min(...category.packages.map((pkg) => pkg.basePriceCents))
 }
 
-export function ceramicEligiblePackages(catalog: CatalogContent): (CatalogPackage & { category: CatalogCategory })[] {
-  return publicCategories(catalog).flatMap((category) =>
-    category.packages.filter((pkg) => pkg.ceramicEligible).map((pkg) => ({ ...pkg, category })),
-  )
-}
-
 /** Lowest bookable total for a ceramic service, including the cheapest eligible package. */
 export function serviceFromPriceCents(
   catalog: CatalogContent,
@@ -107,7 +97,9 @@ export function serviceFromPriceCents(
   const service = publicCeramicServices(catalog).find((item) => item.id === serviceId)
   if (!service) return null
   if (!includeEligiblePackage) return service.priceCents
-  const packages = ceramicEligiblePackages(catalog)
+  const packages = publicCategories(catalog)
+    .flatMap((category) => category.packages)
+    .filter((pkg) => pkg.ceramicEligible)
   if (packages.length === 0) return null
   return service.priceCents + Math.min(...packages.map((pkg) => pkg.basePriceCents))
 }

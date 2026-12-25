@@ -15,6 +15,8 @@ interface ValidationErrors {
   image?: string
 }
 
+type TextFieldName = 'name' | 'email' | 'message'
+
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif']
 const IMAGE_ACCEPT = '.jpg,.jpeg,.png,.gif,' + ALLOWED_IMAGE_TYPES.join(',')
@@ -53,6 +55,34 @@ function getSubmissionErrorMessage(error: unknown, phoneDisplay: string, text: C
   return text('connectionError', { phone: phoneDisplay })
 }
 
+function ContactInput({ name, label, error, ...inputProps }: {
+  name: TextFieldName
+  label: string
+  error: string | undefined
+} & React.ComponentProps<'input'>) {
+  return (
+    <div>
+      <label htmlFor={name} className="block text-sm font-medium text-neutral-200 mb-2">{label}</label>
+      <input
+        {...inputProps}
+        id={name}
+        name={name}
+        className={`w-full rounded-lg border bg-black px-4 py-3 text-white placeholder:text-neutral-600 transition-colors focus:border-red-500 focus:outline-none focus-visible:outline-none ${
+          error ? 'border-red-500' : 'border-white/15 hover:border-white/25'
+        }`}
+        required
+        aria-invalid={error ? 'true' : 'false'}
+        aria-describedby={error ? `${name}-error` : undefined}
+      />
+      {error && (
+        <p id={`${name}-error`} className="mt-2 text-sm text-red-400">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function ContactForm({ copy }: { copy?: Record<string, unknown> }) {
   const text: ContactCopyText = (key, values) => visitorCopy(copy, CONTACT_COPY_DEFAULTS, key, values)
   const { phoneDisplay } = useSiteContent().business
@@ -80,37 +110,22 @@ export function ContactForm({ copy }: { copy?: Record<string, unknown> }) {
     return emailRegex.test(email)
   }
 
-  const validateField = (name: string, value: string | File | null): string | undefined => {
+  const validateField = (name: TextFieldName, value: string): string | undefined => {
     switch (name) {
       case 'name':
-        if (!value || (typeof value === 'string' && value.trim().length === 0)) {
-          return text('nameRequired')
-        }
-        break
+        return value.trim() ? undefined : text('nameRequired')
       case 'email':
-        if (!value || (typeof value === 'string' && value.trim().length === 0)) {
-          return text('emailRequired')
-        }
-        if (typeof value === 'string' && !validateEmail(value)) {
-          return text('emailInvalid')
-        }
-        break
+        if (!value.trim()) return text('emailRequired')
+        return validateEmail(value) ? undefined : text('emailInvalid')
       case 'message':
-        if (!value || (typeof value === 'string' && value.trim().length === 0)) {
-          return text('messageRequired')
-        }
-        break
-      case 'image':
-        if (value && value instanceof File) {
-          if (value.size > MAX_IMAGE_SIZE_BYTES) {
-            return text('imageTooLarge')
-          }
-          if (!ALLOWED_IMAGE_TYPES.includes(value.type)) {
-            return text('imageTypeInvalid')
-          }
-        }
-        break
+        return value.trim() ? undefined : text('messageRequired')
     }
+  }
+
+  const validateImage = (file: File | null): string | undefined => {
+    if (!file) return undefined
+    if (file.size > MAX_IMAGE_SIZE_BYTES) return text('imageTooLarge')
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) return text('imageTypeInvalid')
     return undefined
   }
 
@@ -120,15 +135,14 @@ export function ContactForm({ copy }: { copy?: Record<string, unknown> }) {
     
     // Real-time validation
     if (touched[name]) {
-      const error = validateField(name as keyof ValidationErrors, value)
+      const error = validateField(name as TextFieldName, value)
       setValidationErrors(prev => ({ ...prev, [name]: error }))
     }
   }
 
-  const handleBlur = (fieldName: keyof ValidationErrors) => {
+  const handleBlur = (fieldName: TextFieldName) => {
     setTouched(prev => ({ ...prev, [fieldName]: true }))
-    const value = fieldName === 'image' ? image : form[fieldName as keyof typeof form]
-    const error = validateField(fieldName, value)
+    const error = validateField(fieldName, form[fieldName])
     setValidationErrors(prev => ({ ...prev, [fieldName]: error }))
   }
 
@@ -138,7 +152,7 @@ export function ContactForm({ copy }: { copy?: Record<string, unknown> }) {
       setImage(file)
       
       // Validate file immediately
-      const error = validateField('image', file)
+      const error = validateImage(file)
       setValidationErrors(prev => ({ ...prev, image: error }))
       setTouched(prev => ({ ...prev, image: true }))
     } else {
@@ -167,7 +181,7 @@ export function ContactForm({ copy }: { copy?: Record<string, unknown> }) {
       name: validateField('name', trimmedForm.name),
       email: validateField('email', trimmedForm.email),
       message: validateField('message', trimmedForm.message),
-      image: validateField('image', image),
+      image: validateImage(image),
     }
     
     setValidationErrors(errors)
@@ -233,53 +247,27 @@ export function ContactForm({ copy }: { copy?: Record<string, unknown> }) {
         aria-busy={loading}
       >
         <div className="grid gap-6 sm:grid-cols-2">
-          <div>
-            <label htmlFor="name" className="block text-sm font-medium text-neutral-200 mb-2">{text('nameLabel')}</label>
-            <input
-              type="text"
-              id="name"
-              name="name"
-              value={form.name}
-              onChange={handleChange}
-              onBlur={() => handleBlur('name')}
-              className={`w-full rounded-lg border bg-black px-4 py-3 text-white placeholder:text-neutral-600 transition-colors focus:border-red-500 focus:outline-none focus-visible:outline-none ${
-              validationErrors.name && touched.name ? 'border-red-500' : 'border-white/15 hover:border-white/25'
-            }`}
-              autoComplete="name"
-              required
-            aria-invalid={validationErrors.name && touched.name ? 'true' : 'false'}
-            aria-describedby={validationErrors.name && touched.name ? 'name-error' : undefined}
-            />
-            {validationErrors.name && touched.name && (
-            <p id="name-error" className="mt-2 text-sm text-red-400">
-              {validationErrors.name}
-            </p>
-          )}
-          </div>
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-neutral-200 mb-2">{text('emailLabel')}</label>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              value={form.email}
-              onChange={handleChange}
-              onBlur={() => handleBlur('email')}
-              className={`w-full rounded-lg border bg-black px-4 py-3 text-white placeholder:text-neutral-600 transition-colors focus:border-red-500 focus:outline-none focus-visible:outline-none ${
-              validationErrors.email && touched.email ? 'border-red-500' : 'border-white/15 hover:border-white/25'
-            }`}
-              autoComplete="email"
-              inputMode="email"
-              required
-            aria-invalid={validationErrors.email && touched.email ? 'true' : 'false'}
-            aria-describedby={validationErrors.email && touched.email ? 'email-error' : undefined}
-            />
-            {validationErrors.email && touched.email && (
-            <p id="email-error" className="mt-2 text-sm text-red-400">
-              {validationErrors.email}
-            </p>
-          )}
-          </div>
+          <ContactInput
+            type="text"
+            name="name"
+            label={text('nameLabel')}
+            error={touched.name ? validationErrors.name : undefined}
+            value={form.name}
+            onChange={handleChange}
+            onBlur={() => handleBlur('name')}
+            autoComplete="name"
+          />
+          <ContactInput
+            type="email"
+            name="email"
+            label={text('emailLabel')}
+            error={touched.email ? validationErrors.email : undefined}
+            value={form.email}
+            onChange={handleChange}
+            onBlur={() => handleBlur('email')}
+            autoComplete="email"
+            inputMode="email"
+          />
         </div>
         <div>
           <label htmlFor="message" className="block text-sm font-medium text-neutral-200 mb-2">{text('messageLabel')}</label>

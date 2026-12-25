@@ -4,12 +4,9 @@ import type { ReactNode } from 'react'
 interface MagneticButtonProps {
   children: ReactNode
   className?: string
-  variant?: 'primary' | 'secondary' | 'ghost'
+  variant?: 'primary' | 'secondary'
   size?: 'sm' | 'md' | 'lg'
-  href?: string
-  onClick?: () => void
-  disabled?: boolean
-  type?: 'button' | 'submit' | 'reset'
+  href: string
 }
 
 const sizeClasses = {
@@ -21,7 +18,6 @@ const sizeClasses = {
 const variantClasses = {
   primary: 'btn-primary',
   secondary: 'btn-secondary',
-  ghost: 'rounded-lg text-white hover:bg-white/5 transition-colors',
 }
 
 /**
@@ -35,31 +31,20 @@ export function MagneticButton({
   variant = 'primary',
   size = 'md',
   href,
-  onClick,
-  disabled = false,
-  type = 'button',
 }: MagneticButtonProps) {
-  const classes = `inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed ${sizeClasses[size]} ${variantClasses[variant]} ${className}`
+  const classes = `inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap ${sizeClasses[size]} ${variantClasses[variant]} ${className}`
 
-  if (href) {
-    const external = /^https?:\/\//.test(href)
-    if (external) {
-      return (
-        <a href={href} className={classes} target="_blank" rel="noopener noreferrer">
-          {children}
-        </a>
-      )
-    }
+  const external = /^https?:\/\//.test(href)
+  if (external) {
     return (
-      <Link href={href} className={classes}>
+      <a href={href} className={classes} target="_blank" rel="noopener noreferrer">
         {children}
-      </Link>
+      </a>
     )
   }
-
   return (
-    <button type={type} className={classes} onClick={onClick} disabled={disabled}>
+    <Link href={href} className={classes}>
       {children}
-    </button>
+    </Link>
   )
 }

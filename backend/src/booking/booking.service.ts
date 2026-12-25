@@ -77,16 +77,6 @@ export class BookingService {
     return this.bookings;
   }
 
-  async getBooking(id: string): Promise<Booking | null> {
-    this.logger.log(`Fetching booking with ID: ${id}`);
-
-    // In a real implementation, this would be:
-    // return await this.bookingRepository.findOne({ where: { id } });
-
-    const booking = this.bookings.find((b) => b.id === id);
-    return booking || null;
-  }
-
   async createBooking(bookingData: CreateBookingDto): Promise<Booking> {
     this.logger.log('Creating new booking');
 

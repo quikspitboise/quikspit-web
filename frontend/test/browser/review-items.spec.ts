@@ -38,7 +38,7 @@ test.describe('review items 8-12', () => {
     await expect(page.locator('video')).toHaveCount(0)
   })
 
-  test('social providers share one script each and expose links if providers fail', async ({ page }) => {
+  test('social providers share one script each', async ({ page }) => {
     await page.route('https://www.instagram.com/embed.js', (route) =>
       route.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.instgrm={Embeds:{process(){}}}' }),
     )

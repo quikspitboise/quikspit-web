@@ -7,7 +7,6 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
-import { FileValidationService } from '../common/file-validation.service';
 import { LoggerService } from '../common/logger.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { CreateGalleryItemDto } from './dto/create-gallery-item.dto';
@@ -60,12 +59,6 @@ export interface GalleryAdminItemDto extends GalleryItemDto {
   createdByUserId?: string | null;
   updatedByUserId?: string | null;
 }
-
-export type GalleryUploadFiles = {
-  image?: Express.Multer.File[];
-  beforeImage?: Express.Multer.File[];
-  afterImage?: Express.Multer.File[];
-};
 
 @Injectable()
 export class GalleryService implements OnModuleInit {
@@ -128,11 +121,10 @@ export class GalleryService implements OnModuleInit {
     adminUserId: string,
     dto: CreateGalleryItemDto,
   ): Promise<GalleryAdminItemDto> {
-    const directUploadAssets = this.resolveDirectUploadAssets(dto.assetType, {
-      imageAsset: dto.imageAsset,
-      beforeAsset: dto.beforeAsset,
-      afterAsset: dto.afterAsset,
-    });
+    const directUploadAssets = this.resolveDirectUploadAssets(
+      dto.assetType,
+      dto,
+    );
 
     const nextDisplayOrder = await this.resolveDisplayOrder(
       dto.displayOrder,
@@ -256,18 +248,17 @@ export class GalleryService implements OnModuleInit {
   async replaceAssets(
     id: string,
     adminUserId: string,
-    assets?: {
+    assets: {
       imageAsset?: CloudinaryAssetDto;
       beforeAsset?: CloudinaryAssetDto;
       afterAsset?: CloudinaryAssetDto;
     },
   ): Promise<GalleryAdminItemDto> {
     const item = await this.findOneOrThrow(id);
-    const directUploadAssets = this.resolveDirectUploadAssets(item.assetType, {
-      imageAsset: assets?.imageAsset,
-      beforeAsset: assets?.beforeAsset,
-      afterAsset: assets?.afterAsset,
-    });
+    const directUploadAssets = this.resolveDirectUploadAssets(
+      item.assetType,
+      assets,
+    );
 
     const previousPublicIds = this.getTrackedPublicIds(item);
 
@@ -460,55 +451,6 @@ export class GalleryService implements OnModuleInit {
     });
   }
 
-  private async validateFiles(
-    files: Array<Express.Multer.File | undefined>,
-  ): Promise<void> {
-    for (const file of files) {
-      if (!file) {
-        continue;
-      }
-
-      await FileValidationService.validateImageFile(file);
-    }
-  }
-
-  private validateFilesForAssetType(
-    assetType: GalleryAssetType,
-    files: {
-      imageFile?: Express.Multer.File;
-      beforeImageFile?: Express.Multer.File;
-      afterImageFile?: Express.Multer.File;
-    },
-  ): void {
-    if (assetType === GalleryAssetType.SINGLE) {
-      if (!files.imageFile) {
-        throw new BadRequestException(
-          'A single gallery item requires an image file',
-        );
-      }
-
-      if (files.beforeImageFile || files.afterImageFile) {
-        throw new BadRequestException(
-          'Single gallery items cannot include before/after images',
-        );
-      }
-
-      return;
-    }
-
-    if (!files.beforeImageFile || !files.afterImageFile) {
-      throw new BadRequestException(
-        'A comparison gallery item requires both before and after images',
-      );
-    }
-
-    if (files.imageFile) {
-      throw new BadRequestException(
-        'Comparison gallery items cannot include a single image file',
-      );
-    }
-  }
-
   private resolveDirectUploadAssets(
     assetType: GalleryAssetType,
     assets: {
@@ -594,10 +536,7 @@ export class GalleryService implements OnModuleInit {
         .select('MAX(galleryItem.displayOrder)', 'maxDisplayOrder')
         .getRawOne<{ maxDisplayOrder: string | number | null }>();
 
-      const maxDisplayOrder =
-        typeof result?.maxDisplayOrder === 'number'
-          ? result.maxDisplayOrder
-          : Number(result?.maxDisplayOrder ?? -1);
+      const maxDisplayOrder = Number(result?.maxDisplayOrder ?? -1);
 
       return Number.isFinite(maxDisplayOrder) ? maxDisplayOrder + 1 : 0;
     } catch (error) {
@@ -613,88 +552,8 @@ export class GalleryService implements OnModuleInit {
     }
   }
 
-  private async uploadAssets(
-    assetType: GalleryAssetType,
-    input: {
-      imageFile?: Express.Multer.File;
-      beforeImageFile?: Express.Multer.File;
-      afterImageFile?: Express.Multer.File;
-      uploadKey: string;
-    },
-  ): Promise<{
-    imagePublicId: string | null;
-    beforePublicId: string | null;
-    afterPublicId: string | null;
-  }> {
-    const uploadedPublicIds: string[] = [];
-
-    try {
-      if (assetType === GalleryAssetType.SINGLE && input.imageFile) {
-        const upload = await this.cloudinaryService.uploadBuffer(
-          input.imageFile.buffer,
-          {
-            folder: 'quikspit/gallery',
-            publicId: `${input.uploadKey}-single`,
-            resourceType: 'image',
-          },
-        );
-        uploadedPublicIds.push(upload.publicId);
-        return {
-          imagePublicId: upload.publicId,
-          beforePublicId: null,
-          afterPublicId: null,
-        };
-      }
-
-      if (
-        assetType === GalleryAssetType.COMPARISON &&
-        input.beforeImageFile &&
-        input.afterImageFile
-      ) {
-        const [beforeUpload, afterUpload] = await Promise.all([
-          this.cloudinaryService.uploadBuffer(input.beforeImageFile.buffer, {
-            folder: 'quikspit/gallery',
-            publicId: `${input.uploadKey}-before`,
-            resourceType: 'image',
-          }),
-          this.cloudinaryService.uploadBuffer(input.afterImageFile.buffer, {
-            folder: 'quikspit/gallery',
-            publicId: `${input.uploadKey}-after`,
-            resourceType: 'image',
-          }),
-        ]);
-
-        uploadedPublicIds.push(beforeUpload.publicId, afterUpload.publicId);
-        return {
-          imagePublicId: null,
-          beforePublicId: beforeUpload.publicId,
-          afterPublicId: afterUpload.publicId,
-        };
-      }
-    } catch (error) {
-      await this.deleteTrackedPublicIds(uploadedPublicIds);
-      throw error;
-    }
-
-    throw new BadRequestException('Gallery assets were not provided correctly');
-  }
-
-  private buildUploadKey(title: string): string {
-    const slug = title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 48);
-
-    return `${slug || 'gallery-item'}-${Date.now()}-${randomUUID().slice(0, 8)}`;
-  }
-
   private async deleteTrackedPublicIds(publicIds: string[]): Promise<void> {
     for (const publicId of publicIds) {
-      if (!publicId) {
-        continue;
-      }
-
       try {
         await this.cloudinaryService.deleteFile(publicId);
       } catch (error) {
@@ -749,10 +608,6 @@ export class GalleryService implements OnModuleInit {
 
     if (normalizedTags.has('interior')) {
       return ['interior'];
-    }
-
-    if (normalizedTags.has('showcase')) {
-      return ['showcase'];
     }
 
     return ['showcase'];

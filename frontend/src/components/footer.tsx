@@ -50,7 +50,7 @@ export function Footer({ site, previewBase }: { site: SiteContent; previewBase?:
         <div className="py-14 lg:py-16 grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <Link href={href('/')} aria-label={`${business.name}, home`} className="inline-block rounded-md">
-              <Logo responsive />
+              <Logo />
             </Link>
             <p className="mt-5 max-w-xs text-neutral-400 text-sm leading-relaxed">
               {siteCopy(site, 'footerDescription')}

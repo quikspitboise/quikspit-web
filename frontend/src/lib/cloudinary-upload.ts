@@ -60,18 +60,6 @@ export function assertImageFile(file: File | null, label: string): File {
   return file
 }
 
-function createAbortError(message: string) {
-  const error = new Error(message)
-  error.name = 'AbortError'
-  return error
-}
-
-function createTimeoutError(message: string) {
-  const error = new Error(message)
-  error.name = 'TimeoutError'
-  return error
-}
-
 function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0
 }
@@ -163,7 +151,7 @@ export function uploadFileToCloudinary(
 
     const handleAbort = () => {
       request.abort()
-      finish(createAbortError('Upload cancelled.'))
+      finish(new DOMException('Upload cancelled.', 'AbortError'))
     }
 
     const armTimeout = () => {
@@ -171,7 +159,7 @@ export function uploadFileToCloudinary(
       timeoutId = window.setTimeout(() => {
         timedOut = true
         request.abort()
-        finish(createTimeoutError('Cloudinary upload timed out.'))
+        finish(new DOMException('Cloudinary upload timed out.', 'TimeoutError'))
       }, timeoutMs)
     }
 
@@ -210,9 +198,9 @@ export function uploadFileToCloudinary(
     }
 
     request.onerror = () => finish(new Error('Cloudinary upload failed.'))
-    request.ontimeout = () => finish(createTimeoutError('Cloudinary upload timed out.'))
+    request.ontimeout = () => finish(new DOMException('Cloudinary upload timed out.', 'TimeoutError'))
     request.onabort = () => {
-      if (!settled) finish(timedOut ? createTimeoutError('Cloudinary upload timed out.') : createAbortError('Upload cancelled.'))
+      if (!settled) finish(timedOut ? new DOMException('Cloudinary upload timed out.', 'TimeoutError') : new DOMException('Upload cancelled.', 'AbortError'))
     }
 
     if (options.signal?.aborted) {

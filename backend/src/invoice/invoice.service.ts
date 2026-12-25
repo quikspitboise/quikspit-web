@@ -13,9 +13,6 @@ type StripeInvoiceCreateParams = Parameters<
 >[0];
 type StripeInvoice = Awaited<ReturnType<StripeClient['invoices']['retrieve']>>;
 
-/**
- * Invoice creation result
- */
 export interface InvoiceResult {
   invoiceId: string;
   invoiceNumber: string | null;
@@ -68,13 +65,10 @@ const DEFAULT_CONFIG: InvoiceConfig = {
  * - Invoice finalization/sending (after service)
  * - Email and SMS delivery options
  * - Line item management with deposit deduction
- *
- * Configuration can be overridden at runtime via setConfig()
  */
 @Injectable()
 export class InvoiceService {
   private stripe: StripeClient | null = null;
-  private isStripeConfigured: boolean = false;
   private config: InvoiceConfig = { ...DEFAULT_CONFIG };
 
   constructor(
@@ -85,41 +79,19 @@ export class InvoiceService {
       this.logger.warn(
         'STRIPE_SECRET_KEY is not configured - Invoice service will not be available',
       );
-      this.isStripeConfigured = false;
     } else {
       try {
         this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-        this.isStripeConfigured = true;
         this.logger.log('Invoice service initialized with Stripe');
       } catch (error) {
         this.logger.error(
           'Failed to initialize Stripe for invoices',
           error instanceof Error ? error.message : '',
         );
-        this.isStripeConfigured = false;
       }
     }
   }
 
-  /**
-   * Check if invoice service is available
-   */
-  isAvailable(): boolean {
-    return this.isStripeConfigured;
-  }
-
-  /**
-   * Update configuration at runtime
-   * Useful for changing behavior without redeployment
-   */
-  setConfig(config: Partial<InvoiceConfig>): void {
-    this.config = { ...this.config, ...config };
-    this.logger.log('Invoice config updated', { config: this.config });
-  }
-
-  /**
-   * Get current configuration
-   */
   getConfig(): InvoiceConfig {
     return { ...this.config };
   }
@@ -134,7 +106,9 @@ export class InvoiceService {
    */
   async createInvoice(dto: CreateInvoiceDto): Promise<InvoiceResult> {
     if (!this.stripe) {
-      throw new BadRequestException('Stripe is not configured');
+      throw new BadRequestException(
+        'Invoice service is not available. Check Stripe configuration.',
+      );
     }
 
     // Validate at least one contact method
@@ -200,17 +174,12 @@ export class InvoiceService {
       }
 
       // 4. Create the invoice
-      const invoiceMetadata: Record<string, string> = {};
-      if (dto.bookingId) {
-        invoiceMetadata.bookingId = dto.bookingId;
-      }
-
       const invoiceParams: StripeInvoiceCreateParams = {
         customer: customer.id,
         collection_method: 'send_invoice',
         days_until_due: daysUntilDue,
         auto_advance: !createAsDraft, // Only auto-advance if not creating as draft
-        metadata: invoiceMetadata,
+        metadata,
       };
 
       const invoice = await this.stripe.invoices.create(invoiceParams);
@@ -267,7 +236,9 @@ export class InvoiceService {
    */
   async sendInvoice(dto: SendInvoiceDto): Promise<InvoiceResult> {
     if (!this.stripe) {
-      throw new BadRequestException('Stripe is not configured');
+      throw new BadRequestException(
+        'Invoice service is not available. Check Stripe configuration.',
+      );
     }
 
     const sendViaEmail = dto.sendViaEmail ?? this.config.defaultSendViaEmail;
@@ -321,12 +292,11 @@ export class InvoiceService {
     }
   }
 
-  /**
-   * Retrieve an invoice by ID
-   */
   async getInvoice(invoiceId: string): Promise<StripeInvoice | null> {
     if (!this.stripe) {
-      throw new BadRequestException('Stripe is not configured');
+      throw new BadRequestException(
+        'Invoice service is not available. Check Stripe configuration.',
+      );
     }
 
     try {
@@ -340,9 +310,6 @@ export class InvoiceService {
     }
   }
 
-  /**
-   * Internal method to finalize and send an invoice
-   */
   private async finalizeAndSend(
     invoiceId: string,
     sendViaEmail: boolean,
@@ -350,7 +317,9 @@ export class InvoiceService {
     customerPhone?: string,
   ): Promise<{ emailSent: boolean; smsSent: boolean }> {
     if (!this.stripe) {
-      throw new BadRequestException('Stripe is not configured');
+      throw new BadRequestException(
+        'Invoice service is not available. Check Stripe configuration.',
+      );
     }
 
     let emailSent = false;

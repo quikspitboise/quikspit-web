@@ -1,22 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import ts from 'typescript';
+import { loadModule } from './helpers/load-module.mjs';
 
 const require = createRequire(import.meta.url);
 const { unstable_doesMiddlewareMatch: doesProxyMatch } = require('next/experimental/testing/server');
-const source = readFileSync(new URL('../src/proxy.ts', import.meta.url), 'utf8');
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+const proxy = loadModule('../src/proxy.ts', {
+  '@clerk/nextjs/server': { clerkMiddleware: () => undefined, createRouteMatcher: () => () => false },
+  'next/server': require('next/server'),
 });
-const proxy = {};
-new Function('require', 'exports', outputText)(
-  (name) => name === '@clerk/nextjs/server'
-    ? { clerkMiddleware: () => undefined, createRouteMatcher: () => () => false }
-    : require(name),
-  proxy,
-);
 const runsOn = (path) => doesProxyMatch({ config: proxy.config, nextConfig: {}, url: `https://site.example${path}` });
 
 test('the proxy guards every admin route and sign-in', () => {

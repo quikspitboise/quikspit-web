@@ -14,7 +14,6 @@ import { LoggerService } from './logger.service';
 @Injectable()
 export class SmsService {
   private twilioClient: any = null;
-  private isConfigured: boolean = false;
   private fromNumber: string;
 
   constructor(private readonly logger: LoggerService) {
@@ -26,7 +25,6 @@ export class SmsService {
       this.logger.warn(
         'Twilio is not configured - SMS functionality will be unavailable',
       );
-      this.isConfigured = false;
     } else {
       try {
         // Dynamic import to avoid requiring twilio when not configured
@@ -34,23 +32,14 @@ export class SmsService {
         const twilio = require('twilio');
         this.twilioClient = twilio(accountSid, authToken);
         this.fromNumber = phoneNumber;
-        this.isConfigured = true;
         this.logger.log('SMS service initialized successfully');
       } catch (error) {
         this.logger.error(
           'Failed to initialize Twilio',
           error instanceof Error ? error.message : '',
         );
-        this.isConfigured = false;
       }
     }
-  }
-
-  /**
-   * Check if SMS service is available
-   */
-  isAvailable(): boolean {
-    return this.isConfigured;
   }
 
   /**
@@ -61,7 +50,7 @@ export class SmsService {
    * @returns Message SID if successful, null if failed or not configured
    */
   async sendSms(to: string, message: string): Promise<string | null> {
-    if (!this.isConfigured || !this.twilioClient) {
+    if (!this.twilioClient) {
       this.logger.warn('SMS send attempted but Twilio is not configured');
       return null;
     }
@@ -93,15 +82,12 @@ export class SmsService {
    *
    * @param to - Recipient phone number
    * @param invoiceUrl - Stripe hosted invoice URL
-   * @param customerName - Customer name for personalization
    */
   async sendInvoiceLink(
     to: string,
     invoiceUrl: string,
-    customerName?: string,
   ): Promise<string | null> {
-    const greeting = customerName ? `Hi ${customerName}! ` : '';
-    const message = `${greeting}Your QuikSpit Shine invoice is ready. View and pay here: ${invoiceUrl}`;
+    const message = `Your QuikSpit Shine invoice is ready. View and pay here: ${invoiceUrl}`;
 
     return this.sendSms(to, message);
   }

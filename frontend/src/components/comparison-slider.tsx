@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CldImage } from 'next-cloudinary'
 
 type ComparisonSliderProps = {
@@ -8,7 +8,6 @@ type ComparisonSliderProps = {
 	afterUrl: string
 	altBefore?: string
 	altAfter?: string
-	initialPosition?: number // 0-100
 	className?: string
 	imageFit?: 'cover' | 'contain'
 	sizes?: string
@@ -18,30 +17,20 @@ type ComparisonSliderProps = {
 	onLoad?: () => void
 }
 
-function clampPosition(value: number) {
-	return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 50
-}
-
 export function ComparisonSlider({
 	beforeUrl,
 	afterUrl,
 	altBefore = 'Before image',
 	altAfter = 'After image',
-	initialPosition = 50,
 	className = '',
 	imageFit = 'cover',
 	sizes = '(max-width: 640px) 100vw, 50vw',
 	priority = false,
 	onLoad,
 }: ComparisonSliderProps) {
-	const [position, setPosition] = useState<number>(() => clampPosition(initialPosition))
+	const [position, setPosition] = useState(50)
 	const clipStyle = useMemo(() => ({ clipPath: `polygon(0 0, ${position}% 0, ${position}% 100%, 0 100%)` }), [position])
 	const imageClassName = `${imageFit === 'contain' ? 'object-contain' : 'object-cover'} select-none`
-
-	const onChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-		const nextPosition = Number(e.target.value)
-		if (Number.isFinite(nextPosition)) setPosition(clampPosition(nextPosition))
-	}, [])
 
 	return (
 		<div className={`group relative w-full aspect-4/3 rounded-xl overflow-hidden bg-brand-charcoal-light has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-red-500 ${className}`.trim()}>
@@ -74,7 +63,7 @@ export function ComparisonSlider({
 				min={0}
 				max={100}
 				value={position}
-				onChange={onChange}
+				onChange={(e) => setPosition(Number(e.target.value))}
 				aria-label="Before and after comparison slider"
 				aria-valuetext={`${position}% before image, ${100 - position}% after image`}
 				className="absolute inset-0 w-full h-full appearance-none bg-transparent opacity-0 cursor-col-resize focus:outline-none focus-visible:outline-none"
@@ -84,5 +73,3 @@ export function ComparisonSlider({
 		</div>
 	)
 }
-
-export default ComparisonSlider

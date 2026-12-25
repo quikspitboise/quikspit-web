@@ -1,31 +1,17 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { after, before, test } from 'node:test';
-import { chromium } from '@playwright/test';
-import ts from 'typescript';
+import { test } from 'node:test';
+import { moduleSource, requireScript, launchBrowser } from './helpers/browser-fixture.mjs';
 
 // Run the actual upload modules in Chromium. Only the network is faked.
 const sources = Object.fromEntries(Object.entries({
   '@/lib/cloudinary-upload': '../src/lib/cloudinary-upload.ts',
   '@/lib/content/validation': '../src/lib/content/validation.ts',
   'gallery-requests': '../src/components/admin/gallery/gallery-requests.ts',
-}).map(([name, path]) => [name, ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText]));
+}).map(([name, path]) => [name, moduleSource(path)]));
 
-const setup = `
-  const sources = ${JSON.stringify(sources)};
-  const cache = {};
-  const load = (name) => {
-    if (!sources[name]) throw new Error('Unexpected fixture import: ' + name);
-    if (!cache[name]) {
-      const module = cache[name] = { exports: {} };
-      new Function('require', 'exports', 'module', sources[name])(load, module.exports, module);
-    }
-    return cache[name].exports;
-  };
-  window.uploads = load('@/lib/cloudinary-upload');
-  window.gallery = load('gallery-requests');
+const setup = requireScript(sources) + `
+  window.uploads = testRequire('@/lib/cloudinary-upload');
+  window.gallery = testRequire('gallery-requests');
   window.photo = (name) => new File([name], name, { type: 'image/jpeg' });
   window.settle = (promise) => promise.then((value) => ({ value }), (error) => ({ error: error.name + ': ' + error.message }));
 
@@ -73,14 +59,10 @@ const setup = `
   window.create = (file) => window.settle(window.gallery.createItem([file], ([imageAsset]) => ({ imageAsset }), () => {}, new AbortController().signal));
 `;
 
-let browser;
-before(async () => {
-  browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
-});
-after(async () => { await browser?.close(); });
+const newPage = launchBrowser();
 
 async function fixture(t) {
-  const page = await browser.newPage();
+  const page = await newPage();
   t.after(() => page.close());
   await page.addScriptTag({ content: setup });
   return page;

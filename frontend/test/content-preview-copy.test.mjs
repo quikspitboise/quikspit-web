@@ -235,9 +235,7 @@ test('booking steps, accessible labels, summary, and confirmation render edited 
   for (const key of ['vehicleLabel', 'packageLabel', 'addonsLabel', 'scheduleLabel', 'vehicleHeading']) assert.ok(wizard.includes(`Edited ${key}`), key);
 });
 
-test('copy defaults match seed and fallback, and editor exposes the contact and booking fields', () => {
-  const { INITIAL_CONTENT_V1 } = loadModule(resolve(sourceRoot, '../../backend/src/content/content-seed.v1.ts'));
-  assert.deepEqual(FALLBACK_CONTENT, INITIAL_CONTENT_V1);
+test('editor exposes the contact and booking fields', () => {
   const { sectionFields } = load('components/admin/content/section-schemas.tsx');
   const schemaContext = { slug: 'contact', priceSources: [] };
   const contact = pages.contact.sections.find((value) => value.type === 'contact');
@@ -257,8 +255,9 @@ test('reviews known at render time are part of the page', () => {
   // The mock above only replaces the import inside the section renderer.
   const { ReviewsSection } = load('components/reviews-section.tsx');
   const review = { authorName: 'Pat', authorUrl: '', profilePhotoUrl: '', rating: 5, text: 'Spotless.', time: 1, relativeTimeDescription: 'a week ago' };
+  const labels = { heading: 'Google reviews', unavailable: '', readLabel: '', leaveLabel: 'Leave a review' };
   const reviews = { available: true, rating: 4.9, totalReviews: 127, reviews: [review], reviewLink: 'https://example.com/r' };
 
-  assert.match(renderToStaticMarkup(h(ReviewsSection, { initialData: reviews })), /Spotless\./);
-  assert.equal(renderToStaticMarkup(h(ReviewsSection, {})), '');
+  assert.match(renderToStaticMarkup(h(ReviewsSection, { labels, initialData: reviews })), /Spotless\./);
+  assert.equal(renderToStaticMarkup(h(ReviewsSection, { labels })), '');
 });

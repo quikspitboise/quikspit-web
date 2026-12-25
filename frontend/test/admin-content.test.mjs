@@ -1,37 +1,19 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { after, before, test } from 'node:test';
-import { chromium } from '@playwright/test';
-import ts from 'typescript';
+import { test } from 'node:test';
+import { moduleSource, reactSources, requireScript, launchBrowser } from './helpers/browser-fixture.mjs';
 
-const require = createRequire(import.meta.url);
-const sources = {};
-const packageSource = (name, file) => readFileSync(join(dirname(require.resolve(name)), 'cjs', file), 'utf8');
-sources.react = packageSource('react', 'react.development.js');
-sources['react/jsx-runtime'] = packageSource('react', 'react-jsx-runtime.development.js');
-sources['react-dom'] = packageSource('react-dom', 'react-dom.development.js');
-sources['react-dom/client'] = packageSource('react-dom', 'react-dom-client.development.js');
-const schedulerRequire = createRequire(require.resolve('react-dom/client'));
-sources.scheduler = readFileSync(join(dirname(schedulerRequire.resolve('scheduler')), 'cjs/scheduler.development.js'), 'utf8');
-
-function moduleSource(name, path, extra = '') {
-  const source = readFileSync(new URL(path, import.meta.url), 'utf8');
-  sources[name] = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText + extra;
-}
+const sources = reactSources();
 
 // Exercise the actual React component and hook files in Chromium. Only the
 // surrounding UI and network are isolated; state, effects, and DOM inputs are real.
-moduleSource('catalog-editor', '../src/components/admin/content/catalog-editor.tsx', '\nexports.HoursInput = HoursInput;');
-moduleSource('document-shell', '../src/components/admin/content/document-shell.tsx');
-moduleSource('./use-content-document', '../src/components/admin/content/use-content-document.ts');
-moduleSource('../unsaved-changes', '../src/components/admin/unsaved-changes.tsx');
-moduleSource('@/lib/content/validation', '../src/lib/content/validation.ts');
-moduleSource('@/lib/content/catalog', '../src/lib/content/catalog.ts');
-moduleSource('fallback', '../src/lib/content/fallback-content.ts');
+sources['catalog-editor'] = moduleSource('../src/components/admin/content/catalog-editor.tsx') + '\nexports.HoursInput = HoursInput;';
+sources['document-shell'] = moduleSource('../src/components/admin/content/document-shell.tsx');
+sources['./use-content-document'] = moduleSource('../src/components/admin/content/use-content-document.ts');
+sources['../unsaved-changes'] = moduleSource('../src/components/admin/unsaved-changes.tsx');
+sources['@/lib/content/validation'] = moduleSource('../src/lib/content/validation.ts');
+sources['@/lib/content/move-item'] = moduleSource('../src/lib/content/move-item.ts');
+sources['@/lib/content/catalog'] = moduleSource('../src/lib/content/catalog.ts');
+sources['fallback'] = moduleSource('../src/lib/content/fallback-content.ts');
 sources['./document-shell'] = 'module.exports = require("document-shell");';
 sources['./field-editors'] = 'exports.FieldsEditor = () => null;';
 sources['../ui'] = `
@@ -52,29 +34,15 @@ sources['../ui'] = `
   exports.useToast = () => React.useCallback(message => { window.notifications.push(message); }, []);
 `;
 
-const bundle = `
-  const sources = ${JSON.stringify(sources)};
-  const cache = {};
+const bundle = requireScript(sources) + `
   window.confirmations = [];
   window.notifications = [];
-  window.testRequire = function require(name) {
-    if (!sources[name]) throw new Error('Unexpected fixture import: ' + name);
-    if (!cache[name]) {
-      const module = cache[name] = { exports: {} };
-      new Function('require', 'exports', 'module', 'process', sources[name])(require, module.exports, module, { env: { NODE_ENV: 'development' } });
-    }
-    return cache[name].exports;
-  };
 `;
 
-let browser;
-before(async () => {
-  browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
-});
-after(async () => { await browser?.close(); });
+const newPage = launchBrowser();
 
 async function fixture(t, setup) {
-  const page = await browser.newPage();
+  const page = await newPage();
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -128,18 +96,18 @@ test('selected-page dirty state ignores and preserves unrelated site drafts', as
       useUnsavedChanges('site', true);
       useUnsavedChanges('page:home', dirty);
       const scoped = useHasUnsavedChanges('page:home');
-      const global = useHasUnsavedChanges();
+      const site = useHasUnsavedChanges('site');
       return element(React.Fragment, null,
-        element('output', null, JSON.stringify({ scoped, global })),
+        element('output', null, JSON.stringify({ scoped, site })),
         element('button', { onClick: () => setDirty(!dirty) }, 'Toggle page'));
     }
     root.render(element(UnsavedChangesProvider, null, element(Editor)));
   `);
-  await page.waitForFunction(() => document.querySelector('output').textContent === '{"scoped":false,"global":true}');
+  await page.waitForFunction(() => document.querySelector('output').textContent === '{"scoped":false,"site":true}');
   await page.getByText('Toggle page').click();
-  await page.waitForFunction(() => document.querySelector('output').textContent === '{"scoped":true,"global":true}');
+  await page.waitForFunction(() => document.querySelector('output').textContent === '{"scoped":true,"site":true}');
   await page.getByText('Toggle page').click();
-  await page.waitForFunction(() => document.querySelector('output').textContent === '{"scoped":false,"global":true}');
+  await page.waitForFunction(() => document.querySelector('output').textContent === '{"scoped":false,"site":true}');
 });
 
 const hookFixture = `
@@ -249,7 +217,8 @@ test('publishing a saved draft preserves text entered while publication is pendi
   assert.equal(await page.evaluate(() => window.state.dirty), true);
 });
 
-test('invalid local hours block saving and publishing the previous stored duration', async (t) => {
+/** Opens the catalog editor with its first package expanded. */
+async function openCatalogRow(t) {
   const page = await fixture(t, hookFixture + `
     const { CatalogEditor } = window.testRequire('catalog-editor');
     const catalogValue = window.testRequire('fallback').FALLBACK_CONTENT.find(doc => doc.key === 'catalog').value;
@@ -260,6 +229,11 @@ test('invalid local hours block saving and publishing the previous stored durati
   const name = await page.evaluate(() => window.firstPackage);
   const row = page.locator('li').filter({ has: page.getByRole('button', { name: `Move ${name} down`, exact: true }) });
   await row.locator('button[aria-expanded]').click();
+  return { page, name, row };
+}
+
+test('invalid local hours block saving and publishing the previous stored duration', async (t) => {
+  const { page, row } = await openCatalogRow(t);
   const hours = row.getByLabel('Takes at least');
   await hours.fill('169');
   await row.getByLabel('Description', { exact: true }).fill('Edited description');
@@ -270,16 +244,7 @@ test('invalid local hours block saving and publishing the previous stored durati
 });
 
 test('catalog reordering preserves the expanded item and its intermediate hours text', async (t) => {
-  const page = await fixture(t, hookFixture + `
-    const { CatalogEditor } = window.testRequire('catalog-editor');
-    const catalogValue = window.testRequire('fallback').FALLBACK_CONTENT.find(doc => doc.key === 'catalog').value;
-    window.remote = { key: 'catalog', kind: 'catalog', draft: catalogValue, published: catalogValue, version: 1, publishedRevisionId: null };
-    window.firstPackage = catalogValue.categories[0].packages[0].name;
-    root.render(element(CatalogEditor, { currentUserId: 'admin', previewTargets: [] }));
-  `);
-  const name = await page.evaluate(() => window.firstPackage);
-  const row = page.locator('li').filter({ has: page.getByRole('button', { name: `Move ${name} down`, exact: true }) });
-  await row.locator('button[aria-expanded]').click();
+  const { page, name, row } = await openCatalogRow(t);
   await row.getByLabel('Takes at least').fill('2.');
   await row.getByRole('button', { name: `Move ${name} down`, exact: true }).click();
   assert.equal(await row.locator('button[aria-expanded]').getAttribute('aria-expanded'), 'true');

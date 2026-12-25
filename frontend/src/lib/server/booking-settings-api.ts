@@ -8,7 +8,7 @@ import {
   normalizeBookingSettings,
   type BookingSettings,
 } from '../booking-settings';
-import { getAdminApiAuth } from './admin-auth';
+import { adminFetch } from './admin-auth';
 import { assertFallbackAllowed, readCachedBackend } from './cached-backend';
 
 async function readBookingSettings(cached: boolean): Promise<BookingSettings> {
@@ -60,26 +60,6 @@ export const fetchCachedBookingSettings = cache(
 );
 
 export async function fetchAdminBookingSettings(): Promise<BookingSettings> {
-  const adminAuth = await getAdminApiAuth();
-  if (!adminAuth) {
-    throw new Error('Admin session is required');
-  }
-
-  const response = await fetch(buildBackendApiUrl('/settings/admin/booking'), {
-    cache: 'no-store',
-    signal: createTimeoutSignal(),
-    headers: {
-      Authorization: `Bearer ${adminAuth.token}`,
-      Accept: 'application/json',
-    },
-  });
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(
-      `Failed to fetch admin booking settings (${response.status}): ${body.slice(0, 300)}`,
-    );
-  }
-
+  const response = await adminFetch('/settings/admin/booking', 'admin booking settings');
   return normalizeBookingSettings(await response.json());
 }

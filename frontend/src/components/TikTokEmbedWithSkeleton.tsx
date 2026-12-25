@@ -1,64 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { SocialEmbedCard } from "./social-embed-card";
-import { loadProviderScript } from "@/lib/provider-script";
-
-interface TikTokEmbedWithSkeletonProps {
-  className?: string;
-}
+import { useProviderEmbed } from "./use-provider-embed";
 
 /**
  * Loads the TikTok embed script only once the card is close to the
  * viewport, so the third-party JS and iframe stay off the critical path.
  */
-export default function TikTokEmbedWithSkeleton({ className }: TikTokEmbedWithSkeletonProps) {
-  const [inView, setInView] = useState(false);
-  const [scriptState, setScriptState] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
-  const embedRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = embedRef.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setInView(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setInView(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "400px" }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!inView) return;
-    let cancelled = false;
-    setScriptState('loading');
-
-    loadProviderScript('tiktok')
-      .then(() => {
-        if (!cancelled) setScriptState('loaded');
-      })
-      .catch(() => {
-        if (!cancelled) setScriptState('error');
-      });
-
-    return () => { cancelled = true; };
-  }, [inView]);
+export default function TikTokEmbedWithSkeleton() {
+  const { embedRef, inView, scriptState } = useProviderEmbed('tiktok');
 
   return (
     <SocialEmbedCard
       platform="tiktok"
       handle="@quikspitboise"
       loading={!inView || scriptState === 'loading'}
-      className={className}
     >
       <div ref={embedRef} className="w-full">
         {inView && scriptState === 'loaded' && (

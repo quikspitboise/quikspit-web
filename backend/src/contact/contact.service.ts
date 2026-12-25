@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { EmailService } from './email.service';
-import { ConfigService } from '@nestjs/config';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { LoggerService } from '../common/logger.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
@@ -9,7 +8,6 @@ import { CloudinaryService } from '../cloudinary/cloudinary.service';
 export class ContactService {
   constructor(
     private readonly emailService: EmailService,
-    private readonly configService: ConfigService,
     private readonly logger: LoggerService,
     private readonly cloudinaryService: CloudinaryService,
   ) {}

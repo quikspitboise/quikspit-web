@@ -46,6 +46,12 @@ describe('content administration over HTTP and PostgreSQL', () => {
       .post(path)
       .set('Authorization', 'Bearer admin-token')
       .send(body);
+  const documentSummary = async (key: string) => {
+    const response = await adminGet('/api/content/admin/documents').expect(200);
+    return response.body.documents.find(
+      (document: { key: string }) => document.key === key,
+    );
+  };
   const save = (key: string, expectedVersion: number, value: unknown) =>
     request(app.getHttpServer())
       .put(`${documentUrl(key)}/draft`)
@@ -85,7 +91,6 @@ describe('content administration over HTTP and PostgreSQL', () => {
         throw new UnauthorizedException();
       return {
         userId: token === 'admin-token' ? 'content-admin' : 'content-member',
-        sessionId: 'session-content',
       };
     });
     content = module.get(ContentService);
@@ -218,14 +223,7 @@ describe('content administration over HTTP and PostgreSQL', () => {
   it('keeps drafts private, publishes atomically, and restores history to a draft without changing the live page', async () => {
     const initial = (await adminGet(documentUrl('page:about')).expect(200))
       .body;
-    const summary = async () => {
-      const response = await adminGet('/api/content/admin/documents').expect(
-        200,
-      );
-      return response.body.documents.find(
-        (document: { key: string }) => document.key === initial.key,
-      );
-    };
+    const summary = () => documentSummary(initial.key);
     expect(await summary()).toMatchObject({ hasUnpublishedChanges: false });
     const value = { ...initial.draft, title: 'Updated about title' };
     const draft = (await save(initial.key, initial.version, value).expect(200))
@@ -337,14 +335,7 @@ describe('content administration over HTTP and PostgreSQL', () => {
         value: template,
       }).expect(201)
     ).body;
-    const summary = async () => {
-      const response = await adminGet('/api/content/admin/documents').expect(
-        200,
-      );
-      return response.body.documents.find(
-        (document: { key: string }) => document.key === created.key,
-      );
-    };
+    const summary = () => documentSummary(created.key);
     expect(await summary()).toMatchObject({ hasUnpublishedChanges: true });
     await request(app.getHttpServer())
       .get('/api/content/pages/fleet-detailing')

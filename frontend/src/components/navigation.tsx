@@ -74,7 +74,7 @@ export function Navigation({ site, previewBase }: { site: SiteContent; previewBa
         <div className="relative container mx-auto px-5 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-[var(--nav-bar-height)]">
             <Link href={toPreviewHref('/', previewBase)} className="flex items-center rounded-md" aria-label={`${business.name}, home`}>
-              <Logo responsive />
+              <Logo />
             </Link>
 
             <div className="hidden lg:flex items-center gap-1">

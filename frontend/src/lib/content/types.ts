@@ -34,9 +34,6 @@ export type ContentMetadata = {
   noIndex?: boolean
 }
 
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
-export type JsonObject = { [key: string]: JsonValue }
-
 export type PageSection = {
   id: string
   type: SectionType
@@ -163,10 +160,6 @@ export type ContentRevisionSummary = {
   action: 'publish' | 'unpublish'
   createdByUserId: string | null
   createdAt: string
-}
-
-export type ContentRevision<T extends ContentValue = ContentValue> = ContentRevisionSummary & {
-  value: T
 }
 
 /** Everything a page renderer needs, whether published or a private draft. */

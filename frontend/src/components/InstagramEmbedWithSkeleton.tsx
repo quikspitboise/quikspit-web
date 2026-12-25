@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { SocialEmbedCard } from "./social-embed-card";
-import { loadProviderScript } from "@/lib/provider-script";
+import { useProviderEmbed } from "./use-provider-embed";
 
 declare global {
   interface Window {
@@ -12,69 +11,24 @@ declare global {
   }
 }
 
-interface InstagramEmbedWithSkeletonProps {
-  className?: string;
+function processInstagramEmbeds() {
+  const processEmbeds = window.instgrm?.Embeds.process;
+  if (typeof processEmbeds !== 'function') throw new Error('Instagram embed API unavailable.');
+  processEmbeds();
 }
 
 /**
  * Loads the Instagram embed script only once the card is close to the
  * viewport, so the third-party JS and iframe stay off the critical path.
  */
-export default function InstagramEmbedWithSkeleton({ className }: InstagramEmbedWithSkeletonProps) {
-  const [inView, setInView] = useState(false);
-  const [scriptState, setScriptState] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
-  const embedRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = embedRef.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setInView(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setInView(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "400px" }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!inView) return;
-    let cancelled = false;
-    setScriptState('loading');
-
-    loadProviderScript('instagram')
-      .then(() => {
-        if (cancelled) return;
-        try {
-          const processEmbeds = window.instgrm?.Embeds.process;
-          if (typeof processEmbeds !== 'function') throw new Error('Instagram embed API unavailable.');
-          processEmbeds();
-          setScriptState('loaded');
-        } catch {
-          setScriptState('error');
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setScriptState('error');
-      });
-
-    return () => { cancelled = true; };
-  }, [inView]);
+export default function InstagramEmbedWithSkeleton() {
+  const { embedRef, inView, scriptState } = useProviderEmbed('instagram', processInstagramEmbeds);
 
   return (
     <SocialEmbedCard
       platform="instagram"
       handle="@quikspitboise"
       loading={!inView || scriptState === 'loading'}
-      className={className}
     >
       <div ref={embedRef} className="w-full">
         {inView && scriptState === 'loaded' && (

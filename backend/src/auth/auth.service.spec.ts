@@ -68,11 +68,7 @@ describe('AuthService', () => {
           authorization: 'Bearer token-value',
         },
       } as any),
-    ).resolves.toEqual({
-      userId: 'user_owner',
-      sessionId: 'sess_123',
-      authorizedParty: 'http://localhost:3000',
-    });
+    ).resolves.toEqual({ userId: 'user_owner' });
   });
 
   it('rejects users who are not on the admin allowlist', () => {
