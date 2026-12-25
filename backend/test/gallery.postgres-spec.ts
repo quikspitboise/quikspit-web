@@ -125,6 +125,16 @@ describe('gallery reordering on PostgreSQL', () => {
     expect(response).toEqual(await gallery.listAdmin());
   });
 
+  it('gives a position to a row that has none', async () => {
+    // The column allows NULL, and NULL <> n is not true.
+    await context.dataSource.query(
+      `UPDATE gallery_items SET "displayOrder" = NULL WHERE id = 'c'`,
+    );
+    const response = await gallery.reorder('owner', { ids });
+    expect(await storedOrder()).toEqual(ids);
+    expect(response).toEqual(await gallery.listAdmin());
+  });
+
   it('changes nothing when an id is unknown', async () => {
     const before = await gallery.listAdmin();
     await expect(

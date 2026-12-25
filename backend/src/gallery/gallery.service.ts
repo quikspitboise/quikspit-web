@@ -338,7 +338,7 @@ export class GalleryService implements OnModuleInit {
          JOIN unnest($1::text[]) WITH ORDINALITY AS requested(id, position)
            ON requested.id = locked."id"
          WHERE item."id" = locked."id"
-           AND (locked."displayOrder" <> requested.position - 1
+           AND (locked."displayOrder" IS DISTINCT FROM requested.position - 1
              OR locked."updatedByUserId" IS DISTINCT FROM $2)
          RETURNING item."id", item."updatedAt"
        )
