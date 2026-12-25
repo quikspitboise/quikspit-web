@@ -65,7 +65,7 @@ function fixture() {
     await Promise.all(Object.values(work.pendingRevalidates ?? {}));
     return { ...result, revalidate: page.revalidate, tags: page.tags };
   };
-  return { render, state, signals };
+  return { render, state, signals, assertFallbackAllowed: exports.assertFallbackAllowed };
 }
 
 const FAILURES = {
@@ -123,4 +123,29 @@ test('refreshing a stale value keeps the timeout signal', async (t) => {
     }),
   });
   assert.equal((await render()).value, 1);
+});
+
+test('only a Vercel production build refuses bundled fallback content', () => {
+  const { assertFallbackAllowed } = fixture();
+  const keys = ['NEXT_PHASE', 'VERCEL_ENV', 'ALLOW_FALLBACK_BUILD'];
+  const saved = keys.map((key) => process.env[key]);
+  const check = (...values) => {
+    keys.forEach((key, index) => {
+      if (values[index] === undefined) delete process.env[key];
+      else process.env[key] = values[index];
+    });
+    assertFallbackAllowed(new Error('down'));
+  };
+  try {
+    assert.throws(() => check('phase-production-build', 'production'), /ALLOW_FALLBACK_BUILD/);
+    check('phase-production-build', 'production', 'true');
+    check('phase-production-build', 'preview');
+    check('phase-production-build');
+    check('phase-production-server', 'production');
+  } finally {
+    keys.forEach((key, index) => {
+      if (saved[index] === undefined) delete process.env[key];
+      else process.env[key] = saved[index];
+    });
+  }
 });

@@ -17,7 +17,7 @@ import {
   type SiteContent,
 } from '../content/types';
 import { getAdminApiAuth } from './admin-auth';
-import { readCachedBackend } from './cached-backend';
+import { assertFallbackAllowed, readCachedBackend } from './cached-backend';
 
 /** Every published read carries this tag; publishing expires it. */
 export const CONTENT_CACHE_TAG = 'site-content';
@@ -68,6 +68,7 @@ export const getPublishedContent = cache(async (): Promise<ContentSnapshot> => {
     });
     return snapshotFrom(documents, 'api');
   } catch (error) {
+    assertFallbackAllowed(error);
     console.error('Falling back to bundled site content', error);
     return fallbackSnapshot();
   }

@@ -7,7 +7,7 @@ import { buildBackendApiUrl } from '../backend-api';
 import { createTimeoutSignal } from '../fetch-with-timeout';
 import type { GalleryAdminItem, GalleryItem } from '../gallery';
 import { getAdminApiAuth } from './admin-auth';
-import { readCachedBackend } from './cached-backend';
+import { assertFallbackAllowed, readCachedBackend } from './cached-backend';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -70,6 +70,7 @@ export const fetchPublicGalleryItems = cache(async (): Promise<PublicGalleryItem
       source: 'api',
     };
   } catch (error) {
+    assertFallbackAllowed(error);
     console.error('Falling back to static gallery items', error);
     return {
       items: GALLERY_ITEMS,

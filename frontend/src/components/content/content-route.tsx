@@ -10,9 +10,9 @@ export function contentRoute(slug: string) {
   return {
     async generateMetadata(): Promise<Metadata> {
       // Start the page's other reads now, so an uncached render waits for the
-      // slowest one instead of the sum. Neither of them rejects.
-      void fetchCachedBookingSettings()
-      if (slug === 'gallery') void fetchPublicGalleryItems()
+      // slowest one instead of the sum. A failure surfaces where the page awaits it.
+      fetchCachedBookingSettings().catch(() => {})
+      if (slug === 'gallery') fetchPublicGalleryItems().catch(() => {})
       const { content, page } = await getPublishedPage(slug)
       return buildPageMetadata(content, slug, page)
     },

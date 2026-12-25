@@ -9,7 +9,7 @@ import {
   type BookingSettings,
 } from '../booking-settings';
 import { getAdminApiAuth } from './admin-auth';
-import { readCachedBackend } from './cached-backend';
+import { assertFallbackAllowed, readCachedBackend } from './cached-backend';
 
 async function readBookingSettings(cached: boolean): Promise<BookingSettings> {
   try {
@@ -35,6 +35,7 @@ async function readBookingSettings(cached: boolean): Promise<BookingSettings> {
 
     return normalizeBookingSettings(await response.json());
   } catch (error) {
+    assertFallbackAllowed(error);
     console.error(`Falling back to default booking settings (${cached ? 'cached' : 'uncached'} read)`, error);
     return DEFAULT_BOOKING_SETTINGS;
   }
