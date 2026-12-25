@@ -337,6 +337,13 @@ export class ReviewsService {
 
       return null;
     } finally {
+      // The lease is only still held when the refresh failed.
+      if (lease && this.cache && !this.isCacheYoungerThan(this.MAX_STALE_AGE)) {
+        this.logger.error(
+          'Google Reviews are over 7 days old and still cannot be refreshed',
+          { ageDays: this.cacheAgeInDays() },
+        );
+      }
       if (this.sharedCache && lease && !controller.signal.aborted) {
         await this.beforeDeadline(
           () => this.sharedCache.fail(cacheKey, lease),
@@ -399,6 +406,10 @@ export class ReviewsService {
 
   private isCacheYoungerThan(maxAge: number): boolean {
     return !!this.cache && Date.now() - this.cache.timestamp < maxAge;
+  }
+
+  private cacheAgeInDays(): number {
+    return Math.floor((Date.now() - this.cache.timestamp) / 86_400_000);
   }
 
   private startRefresh(): Promise<ReviewsData | null> {
