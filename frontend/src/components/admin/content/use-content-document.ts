@@ -89,12 +89,15 @@ export function useContentDocument<T extends ContentValue>(key: string, label: s
   const load = useCallback(async () => {
     setBusy('loading');
     setLoadError(null);
+    setError(null);
     try {
       accept(await contentRequest<AdminDocument<T>>(documentPath(key)));
       setConflict(false);
-      setError(null);
     } catch (caught) {
-      setLoadError(caught instanceof Error ? caught.message : 'Could not load this content.');
+      const message = caught instanceof Error ? caught.message : 'Could not load this content.';
+      setLoadError(message);
+      // Once a document is open, only this one is on screen.
+      setError(message);
     } finally {
       setBusy(null);
     }
