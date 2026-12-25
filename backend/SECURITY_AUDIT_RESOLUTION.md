@@ -305,9 +305,9 @@ STRIPE_WEBHOOK_SECRET=whsec_...  # NEW: Required for webhook verification
 ### 1. Validation Testing
 ```bash
 # Test with invalid data
-curl -X POST http://localhost:3001/api/bookings \
+curl -X POST http://localhost:3001/api/contact \
   -H "Content-Type: application/json" \
-  -d '{"customerEmail": "invalid-email"}'
+  -d '{"email": "invalid-email"}'
 # Expected: 400 Bad Request with validation errors
 ```
 

@@ -34,14 +34,13 @@ ALLOWED_ORIGINS=http://localhost:3000
 
 ### 2. Rate Limiting (CRITICAL - Fixed)
 
-**Issue**: No throttling on contact form or booking endpoints, vulnerable to spam/DDoS
+**Issue**: No throttling on contact form, vulnerable to spam/DDoS
 
 **Solution**:
 - Installed and configured `@nestjs/throttler` package
 - Applied global throttling: 10 requests per minute per IP
-- Applied stricter limits on specific endpoints:
+- Applied a stricter limit on the public form:
   - **Contact form**: 3 submissions per 5 minutes per IP
-  - **Bookings**: 5 bookings per 10 minutes per IP
 
 **Implementation**:
 - Global configuration in `backend/src/app.module.ts`
@@ -55,7 +54,6 @@ ALLOWED_ORIGINS=http://localhost:3000
 **Files Modified**:
 - `backend/src/app.module.ts` - Global throttler configuration
 - `backend/src/contact/contact.controller.ts` - Contact form rate limit
-- `backend/src/booking/booking.controller.ts` - Booking rate limit
 
 ---
 
@@ -76,11 +74,11 @@ scoped request types have independent protection:
   and the administrator allowlist still run. Cookies cannot authenticate these
   routes. The Next.js admin proxy separately rejects cross-origin mutations
   before forwarding its server-obtained bearer token.
-- Anonymous `POST /api/contact` and `POST /api/bookings` browser submissions
-  require an Origin exactly matching `ALLOWED_ORIGINS` to use the token-free
-  path. These endpoints do not use cookie identity. Missing, null, or untrusted
-  origins must supply a valid CSRF cookie and token instead. Rate limiting and
-  input/upload validation remain necessary for public endpoint abuse.
+- Anonymous `POST /api/contact` browser submissions require an Origin exactly
+  matching `ALLOWED_ORIGINS` to use the token-free path. This endpoint does not
+  use cookie identity. Missing, null, or untrusted origins must supply a valid
+  CSRF cookie and token instead. Rate limiting and input/upload validation
+  remain necessary for public endpoint abuse.
 
 For other mutations, obtain a token from `GET /api/csrf-token`, retain the
 returned `_csrf` cookie, and send the returned token in the `X-CSRF-Token`

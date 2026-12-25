@@ -12,8 +12,6 @@ import type { Request } from 'express';
 import Stripe from 'stripe';
 import request from 'supertest';
 import { AuthService } from '../auth/auth.service';
-import { BookingController } from '../booking/booking.controller';
-import { BookingService } from '../booking/booking.service';
 import { StripeWebhookController } from '../booking/stripe-webhook.controller';
 import { ContactController } from '../contact/contact.controller';
 import { ContactService } from '../contact/contact.service';
@@ -57,14 +55,6 @@ describe('CSRF policy over HTTP', () => {
     saveContactForm: vi.fn().mockResolvedValue({ id: 'contact-local' }),
     sendContactEmail: vi.fn().mockResolvedValue(undefined),
   };
-  const booking = {
-    createBooking: vi
-      .fn()
-      .mockResolvedValue({ id: 'booking-local', totalAmount: 50 }),
-    processStripePayment: vi
-      .fn()
-      .mockResolvedValue({ status: 'pending', paymentId: null }),
-  };
 
   beforeAll(async () => {
     process.env.ENABLE_CSRF = 'true';
@@ -82,7 +72,6 @@ describe('CSRF policy over HTTP', () => {
     const module = await Test.createTestingModule({
       controllers: [
         StripeWebhookController,
-        BookingController,
         ContactController,
         GalleryController,
         InvoiceController,
@@ -93,7 +82,6 @@ describe('CSRF policy over HTTP', () => {
         AuthService,
         { provide: LoggerService, useValue: logger },
         { provide: ContactService, useValue: contact },
-        { provide: BookingService, useValue: booking },
         {
           provide: GalleryService,
           useValue: {
@@ -224,35 +212,6 @@ describe('CSRF policy over HTTP', () => {
     expect(response.body.message).toBe(
       'Only JPG, PNG, and GIF images are allowed',
     );
-  });
-
-  it('applies the public-origin policy through the real booking controller', async () => {
-    const payload = {
-      customerName: 'Local Customer',
-      customerEmail: 'customer@example.com',
-      customerPhone: '+12025550123',
-      serviceType: 'Basic Wash Package',
-      preferredDate: '2026-10-01',
-      preferredTime: '10:00',
-      vehicleInfo: { make: 'Test', model: 'Test', year: 2025, color: 'Black' },
-    };
-    await request(app.getHttpServer())
-      .post('/api/bookings')
-      .set('Origin', origin)
-      .send(payload)
-      .expect(201);
-
-    for (const untrustedOrigin of [
-      undefined,
-      'null',
-      `${origin}.untrusted.example`,
-    ]) {
-      const submission = request(app.getHttpServer()).post('/api/bookings');
-      if (untrustedOrigin) submission.set('Origin', untrustedOrigin);
-      await submission.send(payload).expect(403);
-    }
-    expect(booking.createBooking).toHaveBeenCalledTimes(1);
-    expect(booking.processStripePayment).toHaveBeenCalledTimes(1);
   });
 
   const mutations = [

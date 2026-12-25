@@ -288,9 +288,6 @@ importers:
       helmet:
         specifier: ^9.0.0
         version: 9.0.0
-      libphonenumber-js:
-        specifier: ^1.13.18
-        version: 1.13.18
       multer:
         specifier: ^2.5.0
         version: 2.5.0
