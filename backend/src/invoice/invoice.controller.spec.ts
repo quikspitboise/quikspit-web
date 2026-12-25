@@ -15,6 +15,27 @@ describe('InvoiceController', () => {
     );
   });
 
+  it.each([
+    [true, 'Invoice sent successfully'],
+    [false, 'Invoice finalized but not delivered. Send it again to retry.'],
+  ])(
+    'reports whether the invoice was delivered (%s)',
+    async (emailSent, message) => {
+      const controller = new InvoiceController(
+        {
+          sendInvoice: vi.fn().mockResolvedValue({ emailSent, smsSent: false }),
+        } as any,
+        { log: vi.fn() } as any,
+      );
+
+      await expect(
+        controller.sendInvoice('in_local', {}),
+      ).resolves.toMatchObject({
+        message,
+      });
+    },
+  );
+
   it('keeps the static config route ahead of the invoice ID route', async () => {
     const invoiceService = {
       getConfig: vi.fn().mockReturnValue({}),

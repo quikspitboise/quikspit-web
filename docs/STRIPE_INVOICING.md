@@ -92,6 +92,8 @@ Content-Type: application/json
 }
 ```
 
+If `emailSent` or `smsSent` comes back `false` for a channel you asked for, repeat the request with only that channel enabled. Paid, void and uncollectible invoices are refused.
+
 ### Get Invoice Details
 
 ```bash
