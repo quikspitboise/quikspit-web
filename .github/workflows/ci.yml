@@ -54,11 +54,33 @@ jobs:
           pnpm --filter backend migration:show
           pnpm --filter backend migration:revert
           pnpm --filter backend migration:run
-      - run: pnpm --filter frontend exec playwright install --with-deps chromium
-      - run: pnpm --filter frontend test
       - run: pnpm --filter backend exec eslint "{src,apps,libs,test}/**/*.ts"
       - run: pnpm --filter frontend lint
-      - run: pnpm build
+      - run: pnpm build:backend
+
+  browser:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: ci-placeholder
+      NEXT_PUBLIC_SITE_URL: https://example.test
+      NEXT_PUBLIC_BACKEND_URL: http://127.0.0.1:3001
+      ENABLE_FILE_LOGGING: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+      - run: corepack enable
+      - run: corepack pnpm install --frozen-lockfile
+      # The browser and its system packages install while the site builds.
+      - name: Build the frontend and install Chromium
+        run: |
+          pnpm --filter frontend exec playwright install --with-deps chromium > "$RUNNER_TEMP/playwright.log" 2>&1 &
+          chromium=$!
+          pnpm build:frontend
+          wait "$chromium" || { cat "$RUNNER_TEMP/playwright.log"; exit 1; }
+      # Some of these open pages in Chromium too.
+      - run: pnpm --filter frontend test
       - run: pnpm --filter frontend test:browser
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
