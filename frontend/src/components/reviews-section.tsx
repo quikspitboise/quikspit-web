@@ -90,11 +90,14 @@ function ArrowButton({ direction, onClick, disabled }: { direction: 'left' | 'ri
 export function ReviewsSection({
   className = '',
   labels = DEFAULT_LABELS,
+  initialData = null,
 }: {
   className?: string;
   labels?: ReviewsLabels;
+  /** Reviews rendered with the page. Without them the browser fetches its own. */
+  initialData?: ReviewsData | null;
 }) {
-  const [data, setData] = useState<ReviewsData | null>(null);
+  const [data, setData] = useState(initialData);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isAutoplayPaused, setIsAutoplayPaused] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -123,12 +126,13 @@ export function ReviewsSection({
       );
     };
 
-    void loadReviews();
+    if (initialData) retryTimer = window.setTimeout(loadReviews, REVIEWS_REFRESH_INTERVAL);
+    else void loadReviews();
     return () => {
       cancelled = true;
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
-  }, []);
+  }, [initialData]);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 768px)');
@@ -299,8 +303,7 @@ export function ReviewsSection({
                 {reviews.map((review: Review) => (
                   <div
                     key={`${review.authorName}-${review.time}`}
-                    className="flex-shrink-0"
-                    style={{ width: `calc((100% - ${(visibleCount - 1) * 24}px) / ${visibleCount})` }}
+                    className="w-full flex-shrink-0 md:w-[calc((100%-48px)/3)]"
                   >
                     <ReviewCard review={review} />
                   </div>
