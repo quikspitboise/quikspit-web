@@ -4,6 +4,7 @@ import { ComparisonSlider } from './comparison-slider'
 import { AccessibleDialog } from './ui/accessible-dialog'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CldImage } from 'next-cloudinary'
+import { NextPhotoPreload } from './next-photo-preload'
 import type { GalleryItem } from '@/lib/gallery'
 
 type GalleryGridProps = {
@@ -476,6 +477,7 @@ export function GalleryGrid({ items }: GalleryGridProps) {
                       </button>
                     </div>
                   ) : null}
+                  <NextPhotoPreload key={activeItem.id} item={filteredItems[activeIndex! + 1]} />
                 </div>
           </div>
         </AccessibleDialog>
