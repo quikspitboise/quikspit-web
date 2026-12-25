@@ -110,6 +110,16 @@ test('the Instagram embed is processed on every visit', async (t) => {
   await processed.waitFor({ state: 'attached' });
 });
 
+test('an Instagram failure after it replaced the blockquote shows the fallback', async (t) => {
+  const page = await fixture(t, embed('instagram'), {
+    'https://www.instagram.com/embed.js': `
+      document.querySelector('.instagram-media').replaceWith(document.createElement('iframe'));
+      window.instgrm = { Embeds: { process() { throw new Error('failed'); } } };`,
+  });
+  await page.getByText('Instagram is unavailable right now.').waitFor();
+  assert.equal(await page.locator('iframe').count(), 0);
+});
+
 test('the TikTok embed is processed on every visit', async (t) => {
   const page = await fixture(t, embed('tiktok'), {
     'https://www.tiktok.com/embed.js': `document.querySelectorAll('.tiktok-embed').forEach(node => { node.dataset.processed = 'true'; });`,
