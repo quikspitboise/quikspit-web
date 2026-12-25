@@ -190,11 +190,11 @@ export class GalleryService implements OnModuleInit {
     }
 
     if (dto.description !== undefined) {
-      item.description = dto.description ?? null;
+      item.description = dto.description || null;
     }
 
     if (dto.altText !== undefined) {
-      item.altText = dto.altText ?? null;
+      item.altText = dto.altText || null;
     }
 
     if (dto.categories !== undefined) {

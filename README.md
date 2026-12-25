@@ -163,8 +163,6 @@ See [the TypeScript toolchain](docs/TYPESCRIPT.md) for the native compiler and c
 |--------|----------|-------------|
 | `GET` | `/health` | Health check & uptime |
 | `POST` | `/contact` | Submit contact form (with optional image) |
-| `GET` | `/bookings` | List all bookings |
-| `POST` | `/bookings` | Create a booking |
 | `GET` | `/gallery` | Get gallery images |
 | `POST` | `/invoices` | Create invoice (draft or immediate) |
 | `POST` | `/invoices/:id/send` | Send a draft invoice |

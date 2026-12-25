@@ -51,11 +51,11 @@ function hasIndependentProtection(
     return true;
   }
 
-  // These public forms do not use cookie identity. Permit the configured site's
-  // browser submissions without requiring cross-site third-party cookies.
+  // The public contact form does not use cookie identity. Permit the configured
+  // site's submissions without requiring cross-site third-party cookies.
   return (
     request.method === 'POST' &&
-    /^\/api\/(?:contact|bookings)\/?$/.test(request.path) &&
+    /^\/api\/contact\/?$/.test(request.path) &&
     allowedOrigins.includes(request.get('origin') || '')
   );
 }

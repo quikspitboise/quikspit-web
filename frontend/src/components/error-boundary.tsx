@@ -2,6 +2,7 @@
 
 import React, { Component, createRef, ReactNode } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useSiteContent } from '@/components/content/site-content-context'
 
 function PhoneNumber() {
@@ -15,6 +16,7 @@ function PhoneNumber() {
 
 interface ErrorBoundaryProps {
   children: ReactNode
+  pathname: string | null
 }
 
 interface ErrorBoundaryState {
@@ -23,7 +25,7 @@ interface ErrorBoundaryState {
   errorInfo: React.ErrorInfo | null
 }
 
-class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+class RouteErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   private readonly fallbackRef = createRef<HTMLDivElement>()
 
   constructor(props: ErrorBoundaryProps) {
@@ -48,9 +50,11 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
     })
   }
 
-  componentDidUpdate(_previousProps: ErrorBoundaryProps, previousState: ErrorBoundaryState) {
+  componentDidUpdate(previousProps: ErrorBoundaryProps, previousState: ErrorBoundaryState) {
     if (!previousState.hasError && this.state.hasError) {
       this.fallbackRef.current?.focus()
+    } else if (this.state.hasError && previousProps.pathname !== this.props.pathname) {
+      this.handleReset()
     }
   }
 
@@ -92,7 +96,8 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
             <button type="button" onClick={this.handleReset} className="btn-primary inline-flex min-h-11 items-center justify-center px-5">
               Try again
             </button>
-            <Link href="/" onClick={this.handleReset} className="btn-secondary inline-flex min-h-11 items-center justify-center px-5">
+            {/* Leaving the page resets the boundary; resetting sooner would render the broken page again. */}
+            <Link href="/" onClick={this.props.pathname === '/' ? this.handleReset : undefined} className="btn-secondary inline-flex min-h-11 items-center justify-center px-5">
               Go to the home page
             </Link>
           </div>
@@ -104,4 +109,6 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 }
 
-export default ErrorBoundary
+export default function ErrorBoundary({ children }: { children: ReactNode }) {
+  return <RouteErrorBoundary pathname={usePathname()}>{children}</RouteErrorBoundary>
+}

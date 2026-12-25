@@ -178,6 +178,7 @@ export class InvoiceService {
         customer: customer.id,
         collection_method: 'send_invoice',
         days_until_due: daysUntilDue,
+        pending_invoice_items_behavior: 'include', // Stripe leaves them off by default
         auto_advance: !createAsDraft, // Only auto-advance if not creating as draft
         metadata,
       };
@@ -195,7 +196,7 @@ export class InvoiceService {
       // 5. Send invoice if not creating as draft
       if (!createAsDraft) {
         const sendResult = await this.finalizeAndSend(
-          invoice.id,
+          invoice,
           sendViaEmail,
           sendViaSms,
           dto.customerPhone,
@@ -229,7 +230,7 @@ export class InvoiceService {
   }
 
   /**
-   * Finalize and send a draft invoice
+   * Finalize and send a draft invoice, or send an open one again
    *
    * @param dto - Send invoice data with options
    * @returns Updated invoice result
@@ -258,8 +259,14 @@ export class InvoiceService {
         throw new BadRequestException('Invoice not found or invalid');
       }
 
+      if (invoice.status !== 'draft' && invoice.status !== 'open') {
+        throw new BadRequestException(
+          `Invoice is ${invoice.status} and can no longer be sent`,
+        );
+      }
+
       const sendResult = await this.finalizeAndSend(
-        dto.invoiceId,
+        invoice,
         sendViaEmail,
         sendViaSms,
         dto.customerPhone,
@@ -311,7 +318,7 @@ export class InvoiceService {
   }
 
   private async finalizeAndSend(
-    invoiceId: string,
+    { id: invoiceId, status }: Pick<StripeInvoice, 'id' | 'status'>,
     sendViaEmail: boolean,
     sendViaSms: boolean,
     customerPhone?: string,
@@ -325,15 +332,18 @@ export class InvoiceService {
     let emailSent = false;
     let smsSent = false;
 
-    try {
-      await this.stripe.invoices.finalizeInvoice(invoiceId);
-      this.logger.log('Invoice finalized', { invoiceId });
-    } catch (error) {
-      this.logger.error(
-        'Failed to finalize invoice',
-        error instanceof Error ? error.message : '',
-      );
-      throw error;
+    // An open invoice was finalized by an earlier send and only needs delivery.
+    if (status === 'draft') {
+      try {
+        await this.stripe.invoices.finalizeInvoice(invoiceId);
+        this.logger.log('Invoice finalized', { invoiceId });
+      } catch (error) {
+        this.logger.error(
+          'Failed to finalize invoice',
+          error instanceof Error ? error.message : '',
+        );
+        throw error;
+      }
     }
 
     try {
@@ -360,7 +370,7 @@ export class InvoiceService {
         'Error during invoice send',
         error instanceof Error ? error.message : '',
       );
-      // Don't throw - partial delivery is acceptable
+      // Don't throw - the invoice is open and can be sent again
     }
 
     return { emailSent, smsSent };

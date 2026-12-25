@@ -3,8 +3,9 @@ import { loadProviderScript, type ProviderScript } from "@/lib/provider-script";
 
 /**
  * Loads a provider's embed script once the element holding `embedRef` is close
- * to the viewport. `onScriptLoad` must be a stable function; if it throws, the
- * embed counts as failed.
+ * to the viewport. Render the embed markup while loading too: providers only
+ * process markup that exists when their script runs. `onScriptLoad` must be a
+ * stable function; if it throws, the embed counts as failed.
  */
 export function useProviderEmbed(provider: ProviderScript, onScriptLoad?: () => void) {
   const [inView, setInView] = useState(false);

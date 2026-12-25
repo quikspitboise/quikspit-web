@@ -279,7 +279,7 @@ export class ReviewsService {
 
       const data = await this.fetchJson(url, controller.signal);
 
-      if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
+      if (data.status !== 'OK') {
         throw new Error('Google Places returned an unsuccessful response');
       }
 

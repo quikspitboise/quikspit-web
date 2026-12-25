@@ -12,10 +12,11 @@ export class EmailService {
   private adminEmails: string[];
 
   constructor(private readonly configService: ConfigService) {
+    const port = Number(this.configService.get<string>('SMTP_PORT')) || 587;
     this.transporter = nodemailer.createTransport({
       host: this.configService.get<string>('SMTP_HOST'),
-      port: Number(this.configService.get<string>('SMTP_PORT')) || 587,
-      secure: false,
+      port,
+      secure: port === 465,
       auth: {
         user: this.configService.get<string>('SMTP_USER'),
         pass: this.configService.get<string>('SMTP_PASS'),

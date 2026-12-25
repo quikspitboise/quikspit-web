@@ -75,11 +75,6 @@ API available at: `http://localhost:3001/api`
 - `POST /api/contact` - Submit contact form (with optional image)
   - Rate limit: 3 requests per 5 minutes
 
-### Bookings
-- `GET /api/bookings` - Get all bookings
-- `POST /api/bookings` - Create new booking
-  - Rate limit: 5 requests per 10 minutes
-
 ### Webhooks
 - `POST /api/webhooks/stripe` - Stripe payment webhook
 

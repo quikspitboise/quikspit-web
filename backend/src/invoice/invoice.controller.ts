@@ -50,7 +50,9 @@ export class InvoiceController {
       message:
         dto.createAsDraft !== false
           ? 'Draft invoice created successfully'
-          : 'Invoice created and sent successfully',
+          : result.emailSent || result.smsSent
+            ? 'Invoice created and sent successfully'
+            : 'Invoice created but not delivered. Send it again by its ID.',
       data: result,
     };
   }
@@ -73,7 +75,10 @@ export class InvoiceController {
 
     return {
       success: true,
-      message: 'Invoice sent successfully',
+      message:
+        result.emailSent || result.smsSent
+          ? 'Invoice sent successfully'
+          : 'Invoice finalized but not delivered. Send it again to retry.',
       data: result,
     };
   }

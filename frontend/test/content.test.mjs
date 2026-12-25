@@ -182,6 +182,24 @@ test('metadata follows editable SEO copy and business facts', () => {
   assert.equal(data.address, undefined);
 });
 
+test('pages share their own social card and keep the site details', () => {
+  const metadata = loadModule('../src/lib/content/metadata.ts', {
+    './catalog': catalogModule,
+    './fields': fields,
+    './types': loadModule('../src/lib/content/types.ts'),
+  });
+  const site = FALLBACK_CONTENT.find((document) => document.key === 'site').value;
+  const page = structuredClone(FALLBACK_CONTENT.find((document) => document.key === 'page:pricing').value);
+  Object.assign(page.metadata, { socialTitle: 'Card title', socialDescription: 'Card text', socialImageUrl: '/card.jpg' });
+  const { openGraph, twitter } = metadata.buildPageMetadata({ site, catalog }, 'pricing', page);
+  assert.deepEqual(twitter, { card: 'summary_large_image', title: 'Card title', description: 'Card text', images: ['/card.jpg'] });
+  assert.equal(openGraph.title, 'Card title');
+  assert.equal(openGraph.url, '/pricing');
+  assert.equal(openGraph.siteName, site.business.name);
+  assert.equal(openGraph.type, 'website');
+  assert.equal(openGraph.locale, 'en_US');
+});
+
 test('client link checks agree with the backend rules', () => {
   for (const ok of ['/pricing', '#faq', 'https://example.com/a', 'mailto:a@b.co', 'tel:+12085551234']) {
     assert.equal(validation.isSafeContentLink(ok), true, ok);

@@ -57,7 +57,6 @@ Environment-based origin validation. No more hardcoded localhost in production.
 ### 2. **Rate Limiting**
 - Global: 10 requests/minute per IP
 - Contact form: 3 submissions/5 minutes
-- Bookings: 5 bookings/10 minutes
 
 ### 3. **CSRF Protection**
 Optional CSRF token validation. Enable in production with `ENABLE_CSRF=true`.

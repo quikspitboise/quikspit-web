@@ -126,9 +126,9 @@ if (!process.env.DB_HOST) {
 ### Test Validation
 ```bash
 # Should return 400 with validation errors
-curl -X POST http://localhost:3001/api/bookings \
+curl -X POST http://localhost:3001/api/contact \
   -H "Content-Type: application/json" \
-  -d '{"customerEmail": "invalid"}'
+  -d '{"email": "invalid"}'
 ```
 
 ### Test Webhook

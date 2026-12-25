@@ -23,7 +23,8 @@ sources['../ui'] = `
   const button = ({ children, onClick, disabled, label }) => element('button', { onClick, disabled, 'aria-label': label }, children || label);
   exports.cx = (...values) => values.filter(Boolean).join(' ');
   exports.inputClass = '';
-  for (const name of ['Badge', 'Card', 'Notice']) exports[name] = box;
+  for (const name of ['Badge', 'Card']) exports[name] = box;
+  exports.Notice = ({ children, actions }) => element('div', null, children, actions);
   for (const name of ['ArrowIcon', 'ChevronIcon', 'EyeIcon', 'ExternalIcon', 'PlusIcon', 'TrashIcon', 'Spinner', 'SegmentedControl', 'Switch']) exports[name] = () => null;
   exports.Button = exports.IconButton = button;
   exports.Field = ({ children }) => children({ id: React.useId() });
@@ -192,6 +193,37 @@ test('DocumentShell labels dirty previews and blocks oversized drafts', async (t
   await page.waitForFunction(() => window.state.dirty);
   await page.waitForFunction(() => [...document.querySelectorAll('button')].some(button => button.textContent.includes('Save & preview') && button.disabled));
   assert.equal(await page.getByRole('button', { name: 'Publish', exact: true }).isDisabled(), true);
+});
+
+test('a failed reload during a conflict says so and keeps the edits', async (t) => {
+  const page = await fixture(t, hookFixture + `
+    const { DocumentShell } = window.testRequire('document-shell');
+    function Editor() {
+      window.state = useContentDocument('page:home', 'home');
+      return element(DocumentShell, { state: window.state, currentUserId: 'admin', previewTargets: [] });
+    }
+    root.render(element(Editor));
+  `);
+  await page.waitForFunction(() => window.state.doc !== null);
+  await page.evaluate(() => window.state.setDraft(current => ({ ...current, title: 'My edit' })));
+  await page.waitForFunction(() => window.state.dirty);
+  await page.evaluate(async () => { window.conflictNext = true; await window.state.save(); });
+  const reload = page.getByRole('button', { name: 'Load the latest version' });
+  await page.evaluate(() => {
+    window.workingFetch = window.fetch;
+    window.fetch = () => new Promise((_, reject) => { window.failReload = () => reject(new TypeError('offline')); });
+  });
+  await reload.click();
+  assert.equal(await reload.isDisabled(), true);
+  await page.evaluate(() => window.failReload());
+  const message = page.getByText('Could not reach the server.');
+  await message.waitFor();
+  assert.equal(await page.evaluate(() => window.state.draft.title), 'My edit');
+
+  await page.evaluate(() => { window.fetch = window.workingFetch; });
+  await reload.click();
+  await page.waitForFunction(() => !window.state.conflict && !window.state.dirty);
+  assert.equal(await message.count(), 0);
 });
 
 test('publishing a saved draft preserves text entered while publication is pending', async (t) => {

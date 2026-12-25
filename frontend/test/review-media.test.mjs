@@ -51,6 +51,12 @@ test('reviews cache successful data by TTL and retries an unavailable provider',
   assert.deepEqual(await reviews.fetchReviews(), data);
   assert.equal(requests, requestCountAfterFailure + 1);
 
+  // Expired reviews stay marked as stale while a failed refresh waits to retry.
+  now += reviews.REVIEWS_CACHE_TTL_MS + 1;
+  globalThis.fetch = async () => { throw new Error('temporary outage'); };
+  assert.deepEqual(await reviews.fetchReviews(), { ...data, stale: true });
+  assert.deepEqual(await reviews.fetchReviews(), { ...data, stale: true });
+
   reviews.clearReviewsCache();
   globalThis.fetch = originalFetch;
   Date.now = originalNow;
@@ -116,6 +122,10 @@ test('booking params stay parseable without importing the scheduling embed', () 
   assert.equal(selection.packageId, 'gold');
   assert.deepEqual(selection.addonIds, ['pet-hair-removal']);
   assert.equal(selection.coatingId, 'graphene-coating');
+  assert.deepEqual(
+    parseBookingParams(new URLSearchParams('category=combo&addons=pet-hair-removal,Pet%20Hair%20Removal'), catalog).addonIds,
+    ['pet-hair-removal'],
+  );
   assert.equal(parseBookingParams(new URLSearchParams('utm_source=x'), catalog), null);
   assert.equal(
     buildBookingParams({ categoryId: 'combo', packageId: 'gold', addonIds: ['pet-hair-removal'] }).toString(),

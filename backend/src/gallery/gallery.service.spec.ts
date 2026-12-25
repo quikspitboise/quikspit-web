@@ -1,3 +1,6 @@
+import 'reflect-metadata';
+import { plainToInstance } from 'class-transformer';
+import { UpdateGalleryItemDto } from './dto/update-gallery-item.dto';
 import { GalleryService } from './gallery.service';
 import { GalleryAssetType } from './entities/gallery-item.entity';
 
@@ -103,6 +106,40 @@ describe('GalleryService', () => {
       expect.objectContaining({ id: 'detail-1' }),
     );
   });
+
+  it.each([
+    [{ description: '', altText: ' ' }, null, null],
+    [{ description: null, altText: null }, null, null],
+    [{ title: 'Renamed' }, 'Old description', 'Old alt text'],
+  ])(
+    'clears emptied text and keeps omitted text (%j)',
+    async (body, description, altText) => {
+      repositoryMock.findOne.mockResolvedValue({
+        id: 'detail-1',
+        title: 'Exterior Detail',
+        description: 'Old description',
+        altText: 'Old alt text',
+        categories: ['exterior'],
+        tags: [],
+        assetType: GalleryAssetType.SINGLE,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+      });
+      repositoryMock.save.mockImplementation(async (entity) => entity);
+
+      await service.update(
+        'detail-1',
+        'user_owner',
+        plainToInstance(UpdateGalleryItemDto, body, {
+          enableImplicitConversion: true,
+        }),
+      );
+
+      expect(repositoryMock.save).toHaveBeenCalledWith(
+        expect.objectContaining({ description, altText }),
+      );
+    },
+  );
 
   it('falls back to legacy single categories for existing items with empty categories', async () => {
     repositoryMock.find.mockResolvedValue([
