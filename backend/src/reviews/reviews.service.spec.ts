@@ -1,9 +1,11 @@
 import type { Mock } from 'vitest';
 import { ConfigService } from '@nestjs/config';
 import { LoggerService } from '../common/logger.service';
+import type { ProviderCacheService } from '../runtime/provider-cache.service';
 import { ReviewsService } from './reviews.service';
 
 const OVERALL_TIMEOUT_MS = 25000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe('ReviewsService', () => {
   const originalFetch = global.fetch;
@@ -22,6 +24,7 @@ describe('ReviewsService', () => {
 
   function createService(
     configOverrides: Record<string, string | undefined> = {},
+    sharedCache?: ProviderCacheService,
   ): ReviewsService {
     const configValues = {
       GOOGLE_PLACES_API_KEY: 'test-api-key',
@@ -39,7 +42,7 @@ describe('ReviewsService', () => {
       warn: vi.fn(),
     } as unknown as LoggerService;
 
-    return new ReviewsService(config, logger);
+    return new ReviewsService(config, logger, sharedCache);
   }
 
   it('aborts a hanging cold refresh at the shared deadline and stops lookup retries', async () => {
@@ -100,5 +103,103 @@ describe('ReviewsService', () => {
     expect(fetchMock.mock.calls[0][0]).toContain('/details/json');
     expect(first).toBe(second);
     expect(first).toMatchObject({ rating: 4.9, totalReviews: 127 });
+  });
+
+  describe('with an expired value in the shared cache', () => {
+    const requestContext = Symbol.for('@vercel/request-context');
+    const stale = { rating: 4, totalReviews: 10, reviews: [], reviewLink: '' };
+    const details = {
+      ok: true,
+      json: async () => ({
+        status: 'OK',
+        result: { rating: 5, user_ratings_total: 11 },
+      }),
+    } as Response;
+
+    function createSharedCache(ageMs: number) {
+      return {
+        read: vi.fn().mockResolvedValue({
+          value: stale,
+          expiresAt: Date.now() - ageMs + DAY_MS,
+          fresh: false,
+        }),
+        claim: vi.fn().mockResolvedValue('lease'),
+        complete: vi.fn().mockResolvedValue(undefined),
+        fail: vi.fn().mockResolvedValue(undefined),
+      };
+    }
+
+    function createServiceWith(
+      sharedCache: ReturnType<typeof createSharedCache>,
+      configOverrides: Record<string, string | undefined> = {},
+    ) {
+      return createService(
+        configOverrides,
+        sharedCache as unknown as ProviderCacheService,
+      );
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(globalThis, requestContext);
+    });
+
+    it('serves it at once and refreshes once behind it', async () => {
+      let answer!: (response: Response) => void;
+      fetchMock.mockReturnValue(
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      const waitUntil = vi.fn();
+      Reflect.set(globalThis, requestContext, { get: () => ({ waitUntil }) });
+      const sharedCache = createSharedCache(2 * DAY_MS);
+      const service = createServiceWith(sharedCache);
+
+      await expect(
+        Promise.all([service.getReviews(), service.getReviews()]),
+      ).resolves.toEqual([stale, stale]);
+      await expect(service.getReviews()).resolves.toEqual(stale);
+      expect(sharedCache.complete).not.toHaveBeenCalled();
+      expect(waitUntil).toHaveBeenCalledTimes(3);
+
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      answer(details);
+      await waitUntil.mock.calls[0][0];
+      expect(sharedCache.complete).toHaveBeenCalledTimes(1);
+      await expect(service.getReviews()).resolves.toMatchObject({ rating: 5 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps serving it and releases the lease when the refresh fails', async () => {
+      fetchMock.mockRejectedValue(new Error('connection dropped'));
+      const sharedCache = createSharedCache(2 * DAY_MS);
+      const service = createServiceWith(sharedCache);
+
+      await expect(service.getReviews()).resolves.toEqual(stale);
+      await vi.waitFor(() => expect(sharedCache.fail).toHaveBeenCalled());
+      expect(sharedCache.complete).not.toHaveBeenCalled();
+      await expect(service.getReviews()).resolves.toEqual(stale);
+    });
+
+    it('waits for the refresh when the value is over seven days old', async () => {
+      fetchMock.mockResolvedValue(details);
+      const service = createServiceWith(createSharedCache(8 * DAY_MS));
+
+      await expect(service.getReviews()).resolves.toMatchObject({ rating: 5 });
+    });
+
+    it('falls back to a value of any age when no place ID resolves', async () => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: 'ZERO_RESULTS' }),
+      } as Response);
+      const sharedCache = createSharedCache(8 * DAY_MS);
+      const service = createServiceWith(sharedCache, {
+        GOOGLE_PLACE_ID: undefined,
+      });
+
+      await expect(service.getReviews()).resolves.toEqual(stale);
+      expect(sharedCache.fail).toHaveBeenCalledTimes(1);
+    });
   });
 });
