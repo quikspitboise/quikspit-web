@@ -122,3 +122,12 @@ test('the TikTok embed is processed on every visit', async (t) => {
   await processed.waitFor({ state: 'attached' });
   assert.equal(await page.locator('script[data-quikspit-tiktok-embed]').count(), 1);
 });
+
+test('every icon in the web app manifest exists at its stated size', () => {
+  const file = (path) => readFileSync(new URL(`../public${path}`, import.meta.url));
+  const manifest = JSON.parse(file('/manifest.json'));
+  for (const { src, sizes } of [...manifest.icons, ...manifest.shortcuts.flatMap((shortcut) => shortcut.icons)]) {
+    const png = file(src);
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src);
+  }
+});
