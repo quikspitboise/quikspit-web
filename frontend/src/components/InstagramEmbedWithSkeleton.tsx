@@ -31,7 +31,8 @@ export default function InstagramEmbedWithSkeleton() {
       loading={!inView || scriptState === 'loading'}
     >
       <div ref={embedRef} className="w-full">
-        {inView && scriptState === 'loaded' && (
+        {/* Instagram only processes blockquotes that already exist, so this renders before the script runs. */}
+        {inView && scriptState !== 'error' && (
           <blockquote
             className="instagram-media"
             data-instgrm-permalink="https://www.instagram.com/quikspitboise/?utm_source=ig_embed&amp;utm_campaign=loading"

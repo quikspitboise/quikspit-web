@@ -17,7 +17,8 @@ export default function TikTokEmbedWithSkeleton() {
       loading={!inView || scriptState === 'loading'}
     >
       <div ref={embedRef} className="w-full">
-        {inView && scriptState === 'loaded' && (
+        {/* TikTok only processes blockquotes that already exist, so this renders before the script runs. */}
+        {inView && scriptState !== 'error' && (
           <blockquote
             className="tiktok-embed"
             cite="https://www.tiktok.com/@quikspitboise"

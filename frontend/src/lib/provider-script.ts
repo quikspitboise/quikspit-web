@@ -3,6 +3,8 @@ export type ProviderScript = 'instagram' | 'tiktok'
 type ProviderScriptConfig = {
   src: string
   attribute: string
+  /** The script has no API to process later embeds, so it runs again for each one. */
+  rerun?: boolean
 }
 
 const PROVIDERS: Record<ProviderScript, ProviderScriptConfig> = {
@@ -13,6 +15,7 @@ const PROVIDERS: Record<ProviderScript, ProviderScriptConfig> = {
   tiktok: {
     src: 'https://www.tiktok.com/embed.js',
     attribute: 'data-quikspit-tiktok-embed',
+    rerun: true,
   },
 }
 
@@ -34,7 +37,11 @@ export function loadProviderScript(
 
     const config = PROVIDERS[provider]
     const selector = `script[${config.attribute}]`
-    const existingScript = document.querySelector<HTMLScriptElement>(selector)
+    let existingScript = document.querySelector<HTMLScriptElement>(selector)
+    if (config.rerun && existingScript?.dataset.quikspitLoaded === 'true') {
+      existingScript.remove()
+      existingScript = null
+    }
     const script = existingScript ?? document.createElement('script')
     let settled = false
 
@@ -50,6 +57,7 @@ export function loadProviderScript(
         reject(error)
       } else {
         script.dataset.quikspitLoaded = 'true'
+        if (config.rerun) scriptPromises.delete(provider)
         resolve()
       }
     }
