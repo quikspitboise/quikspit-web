@@ -24,6 +24,7 @@ const mocks = {
   '@/components/home-structured-data': { HomeStructuredData: empty },
   '@/lib/server/gallery-api': { fetchPublicGalleryItems: async () => ({ items: [], source: 'api' }) },
   '@/lib/server/booking-settings-api': { fetchCachedBookingSettings: async () => ({ depositAmount: 0 }) },
+  '@/lib/server/reviews-api': { fetchCachedReviews: async () => null },
   '@/lib/content/metadata': { buildLocalBusinessData: () => ({}) },
 };
 const modules = new Map();
@@ -250,4 +251,14 @@ test('copy defaults match seed and fallback, and editor exposes the contact and 
   assert.equal(visitorCopy({}, BOOKING_COPY_DEFAULTS, 'stepCount', { current: 2, total: 5 }), 'Step 2 of 5');
   assert.equal(visitorCopy({ stepCount: 'Part {current}: {unknown}' }, BOOKING_COPY_DEFAULTS, 'stepCount', { current: 2 }), 'Part 2: {unknown}');
   assert.ok(site.copy.seo.keywords.includes('Boise car detailing'));
+});
+
+test('reviews known at render time are part of the page', () => {
+  // The mock above only replaces the import inside the section renderer.
+  const { ReviewsSection } = load('components/reviews-section.tsx');
+  const review = { authorName: 'Pat', authorUrl: '', profilePhotoUrl: '', rating: 5, text: 'Spotless.', time: 1, relativeTimeDescription: 'a week ago' };
+  const reviews = { available: true, rating: 4.9, totalReviews: 127, reviews: [review], reviewLink: 'https://example.com/r' };
+
+  assert.match(renderToStaticMarkup(h(ReviewsSection, { initialData: reviews })), /Spotless\./);
+  assert.equal(renderToStaticMarkup(h(ReviewsSection, {})), '');
 });
