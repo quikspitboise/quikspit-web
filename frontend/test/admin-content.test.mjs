@@ -211,9 +211,11 @@ test('a failed reload during a conflict says so and keeps the edits', async (t) 
   const reload = page.getByRole('button', { name: 'Load the latest version' });
   await page.evaluate(() => {
     window.workingFetch = window.fetch;
-    window.fetch = async () => { throw new TypeError('offline'); };
+    window.fetch = () => new Promise((_, reject) => { window.failReload = () => reject(new TypeError('offline')); });
   });
   await reload.click();
+  assert.equal(await reload.isDisabled(), true);
+  await page.evaluate(() => window.failReload());
   const message = page.getByText('Could not reach the server.');
   await message.waitFor();
   assert.equal(await page.evaluate(() => window.state.draft.title), 'My edit');

@@ -336,7 +336,7 @@ export function DocumentShell<T extends ContentValue>({
                 tone="warning"
                 actions={
                   <>
-                    <Button size="sm" onClick={() => state.load()}>Load the latest version</Button>
+                    <Button size="sm" onClick={() => state.load()} disabled={busy !== null}>Load the latest version</Button>
                     <Button size="sm" variant="ghost" onClick={() => state.keepMine()} disabled={blocked || busy !== null}>Save mine anyway</Button>
                   </>
                 }
