@@ -15,7 +15,7 @@ for (const saveData of [false, true]) {
       await page.locator('.gallery-card button').first().click()
       await expect(dialog).toBeVisible({ timeout: 500 })
     }).toPass()
-    const preloads = dialog.locator('[hidden] img')
+    const preloads = page.locator('[data-next-photo] img')
     if (saveData) {
       await expect(dialog.locator('img').first()).toHaveJSProperty('complete', true)
       await expect(preloads).toHaveCount(0)
@@ -28,7 +28,6 @@ for (const saveData of [false, true]) {
     // Phones hide this button and swipe instead, so do not require it to be visible.
     await dialog.locator('[aria-label="Next photo"]').dispatchEvent('click')
     await expect.poll(() => dialog.locator('img').evaluateAll((images) => images
-      .filter((image) => !image.closest('[hidden]'))
       .map((image) => (image as HTMLImageElement).currentSrc)
       .sort())).toEqual(early)
   })

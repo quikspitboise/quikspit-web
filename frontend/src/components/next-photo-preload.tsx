@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CldImage } from 'next-cloudinary'
 import type { GalleryItem } from '@/lib/gallery'
 
@@ -33,18 +34,24 @@ export function NextPhotoPreload({ item }: { item?: GalleryItem }) {
 
   return (
     <div ref={ref} hidden>
-      {currentLoaded && sources.map((src) => (
-        <CldImage
-          key={src}
-          src={src}
-          alt=""
-          fill
-          loading="eager"
-          sizes={comparison ? '(max-width: 768px) 100vw, 90vw' : '(max-width: 1920px) 100vw, 1920px'}
-          format="auto"
-          quality="auto"
-        />
-      ))}
+      {/* Outside the dialog, so the dialog only contains the photo it shows. */}
+      {currentLoaded && createPortal(
+        <div hidden data-next-photo>
+          {sources.map((src) => (
+            <CldImage
+              key={src}
+              src={src}
+              alt=""
+              fill
+              loading="eager"
+              sizes={comparison ? '(max-width: 768px) 100vw, 90vw' : '(max-width: 1920px) 100vw, 1920px'}
+              format="auto"
+              quality="auto"
+            />
+          ))}
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }
