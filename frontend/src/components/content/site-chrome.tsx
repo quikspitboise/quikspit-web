@@ -2,8 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
-
-export const PREVIEW_PATH_PREFIX = '/admin/preview'
+import { PREVIEW_PATH_PREFIX } from '@/lib/content/types'
 
 /**
  * The published header and footer. Admin preview renders its own from the

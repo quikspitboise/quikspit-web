@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { waitUntil } from '@vercel/functions';
 import { createHash } from 'node:crypto';
 import { LoggerService } from '../common/logger.service';
 import { ProviderCacheService } from '../runtime/provider-cache.service';
@@ -32,7 +33,11 @@ export class ReviewsService {
   private cache: ReviewsCache | null = null;
   private resolvedPlaceId: string | null = null;
   private refreshPromise: Promise<ReviewsData | null> | null = null;
+  private sharedReadPromise: Promise<void> | null = null;
   private readonly CACHE_TTL = 24 * 60 * 60 * 1000;
+  // Older reviews are only served once a refresh was tried first. This bounds
+  // their age even if background refreshes never get to finish.
+  private readonly MAX_STALE_AGE = 7 * 24 * 60 * 60 * 1000;
   private readonly REQUEST_TIMEOUT_MS = 8000;
   private readonly OVERALL_TIMEOUT_MS = 25000;
 
@@ -230,7 +235,9 @@ export class ReviewsService {
     }
   }
 
-  private async refreshReviews(): Promise<ReviewsData | null> {
+  private async refreshReviews(
+    sharedReadDone: () => void,
+  ): Promise<ReviewsData | null> {
     const controller = new AbortController();
     const cacheKey =
       'google-reviews:' +
@@ -261,6 +268,7 @@ export class ReviewsService {
           };
           if (cached.fresh) return cached.value;
         }
+        sharedReadDone();
         lease = await this.beforeDeadline(
           () => this.sharedCache.claim(cacheKey),
           controller.signal,
@@ -272,7 +280,7 @@ export class ReviewsService {
 
       if (!placeId) {
         this.logger.error('No Place ID available to fetch reviews');
-        return null;
+        return this.cache?.data ?? null;
       }
 
       const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=name,rating,user_ratings_total,reviews&key=${apiKey}`;
@@ -329,6 +337,13 @@ export class ReviewsService {
 
       return null;
     } finally {
+      // The lease is only still held when the refresh failed.
+      if (lease && this.cache && !this.isCacheYoungerThan(this.MAX_STALE_AGE)) {
+        this.logger.error(
+          'Google Reviews are over 7 days old and still cannot be refreshed',
+          { ageDays: this.cacheAgeInDays() },
+        );
+      }
       if (this.sharedCache && lease && !controller.signal.aborted) {
         await this.beforeDeadline(
           () => this.sharedCache.fail(cacheKey, lease),
@@ -371,29 +386,42 @@ export class ReviewsService {
       return null;
     }
 
-    if (this.cache && Date.now() - this.cache.timestamp < this.CACHE_TTL) {
+    if (this.isCacheYoungerThan(this.CACHE_TTL)) {
       return this.cache.data;
     }
 
-    if (this.refreshPromise) {
-      return this.refreshPromise;
+    const refresh = this.startRefresh();
+
+    // A cold instance only knows the older value once the shared cache is read.
+    if (!this.cache) await Promise.race([refresh, this.sharedReadPromise]);
+
+    if (this.isCacheYoungerThan(this.MAX_STALE_AGE)) {
+      // Keeps a Vercel function alive after the response; a no-op elsewhere.
+      waitUntil(refresh.catch(() => undefined));
+      return this.cache.data;
     }
 
-    const refreshPromise = this.refreshReviews();
-    this.refreshPromise = refreshPromise;
-    void refreshPromise.then(
-      () => {
-        if (this.refreshPromise === refreshPromise) {
-          this.refreshPromise = null;
-        }
-      },
-      () => {
-        if (this.refreshPromise === refreshPromise) {
-          this.refreshPromise = null;
-        }
-      },
-    );
+    return refresh;
+  }
 
-    return refreshPromise;
+  private isCacheYoungerThan(maxAge: number): boolean {
+    return !!this.cache && Date.now() - this.cache.timestamp < maxAge;
+  }
+
+  private cacheAgeInDays(): number {
+    return Math.floor((Date.now() - this.cache.timestamp) / 86_400_000);
+  }
+
+  private startRefresh(): Promise<ReviewsData | null> {
+    if (this.refreshPromise) return this.refreshPromise;
+
+    let sharedReadDone!: () => void;
+    this.sharedReadPromise = new Promise((resolve) => {
+      sharedReadDone = resolve;
+    });
+    this.refreshPromise = this.refreshReviews(sharedReadDone).finally(() => {
+      this.refreshPromise = null;
+    });
+    return this.refreshPromise;
   }
 }

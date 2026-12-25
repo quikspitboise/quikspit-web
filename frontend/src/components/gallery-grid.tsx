@@ -1,14 +1,21 @@
 "use client"
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ComparisonSlider } from './comparison-slider'
 import { AccessibleDialog } from './ui/accessible-dialog'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CldImage } from 'next-cloudinary'
+import { NextPhotoPreload } from './next-photo-preload'
 import type { GalleryItem } from '@/lib/gallery'
 
 type GalleryGridProps = {
   items: GalleryItem[]
 }
+
+/**
+ * Longest the first photo may hold back the ones below the screen, so one that
+ * never arrives cannot. On Slow 4G it takes about 8 seconds.
+ */
+const FIRST_PHOTO_HOLD_MS = 12_000
 
 function getItemCategories(item: GalleryItem): string[] {
   const categories = [...(item.categories ?? []), ...(item.tags ?? [])]
@@ -50,14 +57,23 @@ function GalleryCard({
   item,
   index,
   onOpen,
+  firstPhotoLoaded,
+  onFirstPhotoLoad,
 }: {
   item: GalleryItem
   index: number
   onOpen: (idx: number, opener: HTMLElement) => void
+  firstPhotoLoaded: boolean
+  onFirstPhotoLoad: () => void
 }) {
   const prefersReducedMotion = useReducedMotion()
   const isComparison = !!(item.beforeUrl && item.afterUrl)
   const itemAlt = item.altText || item.title
+  const isFirst = index === 0
+  const onLoad = isFirst ? onFirstPhotoLoad : undefined
+  // Browsers fetch lazy photos up to 3,000px ahead, which starves the first one on a slow
+  // phone. Until it has loaded, photos outside the viewport wait. They stay in the HTML.
+  const holdOffscreen = firstPhotoLoaded ? '' : '[content-visibility:auto]'
 
   return (
     <motion.div
@@ -78,7 +94,9 @@ function GalleryCard({
               altBefore={`${itemAlt} - before detailing`}
               altAfter={`${itemAlt} - after detailing`}
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              priority={index < 3}
+              className={holdOffscreen}
+              priority={isFirst}
+              onLoad={onLoad}
             />
             {/* Badge */}
             <span className="pointer-events-none absolute top-3 left-3 z-10 rounded-md bg-black/70 px-2 py-1 text-xs font-medium text-white">
@@ -108,7 +126,7 @@ function GalleryCard({
             onClick={(e) => onOpen(index, e.currentTarget)}
             aria-label={`View ${item.title}`}
           >
-            <div className="relative aspect-4/3 overflow-hidden">
+            <div className={`relative aspect-4/3 overflow-hidden ${holdOffscreen}`}>
               <CldImage
                 src={item.imageUrl}
                 alt={itemAlt}
@@ -116,7 +134,9 @@ function GalleryCard({
                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                 format="auto"
                 quality="auto"
-                priority={index < 3}
+                priority={isFirst}
+                fetchPriority={isFirst ? 'high' : undefined}
+                onLoad={onLoad}
                 className="object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out group-hover:scale-105"
               />
             </div>
@@ -138,8 +158,83 @@ function GalleryCard({
   )
 }
 
+/* ─── Card Lists ─────────────────────────────────────────────── */
+// Memoised so lightbox state never re-renders the cards: framer-motion
+// measures every `layout` card each time one of them renders.
+const GalleryCards = memo(function GalleryCards({
+  featuredItems,
+  masonryItems,
+  onOpen,
+  firstPhotoLoaded,
+  onFirstPhotoLoad,
+}: {
+  featuredItems: GalleryItem[]
+  masonryItems: GalleryItem[]
+  onOpen: (idx: number, opener: HTMLElement) => void
+  firstPhotoLoaded: boolean
+  onFirstPhotoLoad: () => void
+}) {
+  const prefersReducedMotion = useReducedMotion()
+
+  return (
+    <>
+      {featuredItems.length > 0 && (
+        <motion.div
+          className="gallery-featured"
+          layout={!prefersReducedMotion}
+        >
+          <AnimatePresence mode="popLayout" initial={false}>
+            {featuredItems.map((item, idx) => (
+              <div
+                key={item.id}
+                className={idx < 6 ? `gallery-featured__item gallery-featured__item--${idx + 1}` : 'gallery-featured__item'}
+              >
+                <GalleryCard
+                  item={item}
+                  index={idx}
+                  onOpen={onOpen}
+                  firstPhotoLoaded={firstPhotoLoaded}
+                  onFirstPhotoLoad={onFirstPhotoLoad}
+                />
+              </div>
+            ))}
+          </AnimatePresence>
+        </motion.div>
+      )}
+
+      {/* Masonry Grid */}
+      {masonryItems.length > 0 && (
+        <motion.div
+          className="gallery-masonry"
+          layout={!prefersReducedMotion}
+        >
+          <AnimatePresence mode="popLayout" initial={false}>
+            {masonryItems.map((item, idx) => (
+              <GalleryCard
+                key={item.id}
+                item={item}
+                index={featuredItems.length + idx}
+                onOpen={onOpen}
+                firstPhotoLoaded={firstPhotoLoaded}
+                onFirstPhotoLoad={onFirstPhotoLoad}
+              />
+            ))}
+          </AnimatePresence>
+        </motion.div>
+      )}
+    </>
+  )
+})
+
 /* ─── Main Gallery Grid ──────────────────────────────────────── */
 export function GalleryGrid({ items }: GalleryGridProps) {
+  const [firstPhotoLoaded, setFirstPhotoLoaded] = useState(false)
+  const onFirstPhotoLoad = useCallback(() => setFirstPhotoLoaded(true), [])
+  useEffect(() => {
+    if (firstPhotoLoaded) return
+    const timer = window.setTimeout(() => setFirstPhotoLoaded(true), FIRST_PHOTO_HOLD_MS)
+    return () => window.clearTimeout(timer)
+  }, [firstPhotoLoaded])
   const [activeCategory, setActiveCategory] = useState<string>('all')
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const [isZoomed, setIsZoomed] = useState(false)
@@ -149,7 +244,6 @@ export function GalleryGrid({ items }: GalleryGridProps) {
   const touchDeltaXRef = useRef<number>(0)
   const closeBtnRef = useRef<HTMLButtonElement | null>(null)
   const openerRef = useRef<HTMLElement | null>(null)
-  const prefersReducedMotion = useReducedMotion()
 
   // Build categories dynamically from data
   const categories = useMemo(() => {
@@ -230,42 +324,13 @@ export function GalleryGrid({ items }: GalleryGridProps) {
         ))}
       </div>
 
-      {featuredItems.length > 0 && (
-        <motion.div
-          className="gallery-featured"
-          layout={!prefersReducedMotion}
-        >
-          <AnimatePresence mode="popLayout" initial={false}>
-            {featuredItems.map((item, idx) => (
-              <div
-                key={item.id}
-                className={idx < 6 ? `gallery-featured__item gallery-featured__item--${idx + 1}` : 'gallery-featured__item'}
-              >
-                <GalleryCard item={item} index={idx} onOpen={onOpen} />
-              </div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
-      )}
-
-      {/* Masonry Grid */}
-      {masonryItems.length > 0 && (
-        <motion.div
-          className="gallery-masonry"
-          layout={!prefersReducedMotion}
-        >
-          <AnimatePresence mode="popLayout" initial={false}>
-            {masonryItems.map((item, idx) => (
-              <GalleryCard
-                key={item.id}
-                item={item}
-                index={featuredItems.length + idx}
-                onOpen={onOpen}
-              />
-            ))}
-          </AnimatePresence>
-        </motion.div>
-      )}
+      <GalleryCards
+        featuredItems={featuredItems}
+        masonryItems={masonryItems}
+        onOpen={onOpen}
+        firstPhotoLoaded={firstPhotoLoaded}
+        onFirstPhotoLoad={onFirstPhotoLoad}
+      />
 
       {/* Counter */}
       <div className="mt-6 text-neutral-500 text-sm" aria-live="polite">
@@ -412,6 +477,7 @@ export function GalleryGrid({ items }: GalleryGridProps) {
                       </button>
                     </div>
                   ) : null}
+                  <NextPhotoPreload key={activeItem.id} item={filteredItems[activeIndex! + 1]} />
                 </div>
           </div>
         </AccessibleDialog>

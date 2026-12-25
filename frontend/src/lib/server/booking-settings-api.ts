@@ -17,7 +17,13 @@ async function readBookingSettings(cached: boolean): Promise<BookingSettings> {
       return await readCachedBackend('/settings/booking', {
         revalidate: 300,
         tags: [BOOKING_SETTINGS_CACHE_TAG],
-        parse: normalizeBookingSettings,
+        parse: (data) => {
+          // Normalizing turns anything unexpected into a $0 deposit, which must not be cached.
+          if (typeof (data as Partial<BookingSettings> | null)?.depositAmount !== 'number') {
+            throw new Error('Invalid booking settings payload');
+          }
+          return normalizeBookingSettings(data);
+        },
       });
     }
 

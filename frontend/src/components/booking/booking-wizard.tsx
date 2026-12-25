@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
+import { useEffect, useState, useMemo, useCallback, useRef, type ComponentProps } from 'react'
 import dynamic from 'next/dynamic'
 import { toBookingSelection, type BookingSelection } from './booking-data'
 import {
@@ -36,13 +36,24 @@ function CalendarLoading() {
   )
 }
 
-const CalEmbed = dynamic(
-  () => import('@/components/cal-embed').then((module) => module.CalEmbed),
+let preloadedCalEmbed: typeof import('@/components/cal-embed').CalEmbed | undefined
+
+const loadCalEmbed = () =>
+  import('@/components/cal-embed').then((module) => (preloadedCalEmbed = module.CalEmbed))
+
+const LazyCalEmbed = dynamic(
+  loadCalEmbed,
   {
     ssr: false,
     loading: CalendarLoading,
   },
 )
+
+/** Skips the loading state when the calendar code is already here. The choice is kept, so the calendar never restarts. */
+function CalEmbed(props: ComponentProps<typeof LazyCalEmbed>) {
+  const [Embed] = useState(() => preloadedCalEmbed ?? LazyCalEmbed)
+  return <Embed {...props} />
+}
 
 // ============================================================================
 // TYPES
@@ -68,6 +79,11 @@ interface StepDef {
   label: string
   shortLabel: string
 }
+
+/** Let quick changes settle before checking the price ahead of time. */
+const EARLY_PRICE_CHECK_DELAY_MS = 500
+/** Older checks are repeated, in case prices were published meanwhile. */
+const PRICE_CHECK_MAX_AGE_MS = 60_000
 
 type PackageRef = { categoryId: string; packageId: string }
 
@@ -144,16 +160,41 @@ export function BookingWizard({
   const [serverQuote, setServerQuote] = useState<{ key: string; result: QuoteResult } | null>(null)
   const onScheduleStep = currentStep?.id === 'schedule'
 
+  const pastFirstStep = currentStepIndex > 0
+  const priceCheck = useRef<{ key: string; startedAt: number; result: Promise<QuoteResult> } | null>(null)
+
   useEffect(() => {
-    if (!onScheduleStep || !quote || preview) return
+    if (!pastFirstStep || !quote || preview) return
+
+    const checkPrice = () => {
+      const last = priceCheck.current
+      if (last?.key === quoteKey && Date.now() - last.startedAt < PRICE_CHECK_MAX_AGE_MS) return last.result
+      const check = { key: quoteKey, startedAt: Date.now(), result: requestQuote(quote.selection, catalogRevisionId) }
+      priceCheck.current = check
+      void check.result.then((result) => {
+        if (result.status === 'unavailable' && priceCheck.current === check) priceCheck.current = null
+      })
+      return check.result
+    }
+
+    // The backend can be slow to wake up, so start while extras are being chosen.
+    // The calendar code comes along; nothing is loaded from Cal.com yet.
+    if (!onScheduleStep) {
+      const timer = setTimeout(() => {
+        void checkPrice()
+        loadCalEmbed().catch(() => undefined) // The last step loads it again.
+      }, EARLY_PRICE_CHECK_DELAY_MS)
+      return () => clearTimeout(timer)
+    }
+
     let cancelled = false
-    requestQuote(quote.selection, catalogRevisionId).then((result) => {
+    checkPrice().then((result) => {
       if (!cancelled) setServerQuote({ key: quoteKey, result })
     })
     return () => {
       cancelled = true
     }
-  }, [onScheduleStep, quote, quoteKey, catalogRevisionId, preview])
+  }, [pastFirstStep, onScheduleStep, quote, quoteKey, catalogRevisionId, preview])
 
   const quoteResult = preview ? null : serverQuote?.key === quoteKey ? serverQuote.result : undefined
   // The backend total wins; the local one only stands in when it is unreachable.

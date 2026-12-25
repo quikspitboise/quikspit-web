@@ -45,12 +45,15 @@ import {
   siteCopy,
   type TokenValues,
 } from '@/lib/content/fields'
+import type { ReviewsData } from '@/lib/reviews'
 import { toPreviewHref, type ContentSnapshot, type PageSection, type SectionType } from '@/lib/content/types'
 
 export type RenderContext = {
   content: ContentSnapshot
   slug: string
   depositAmount: number
+  /** Reviews known when the page was rendered. */
+  reviews?: ReviewsData | null
   tokens: TokenValues
   /** Draft preview: skip live quotes, which only price published content. */
   preview: boolean
@@ -337,6 +340,7 @@ function ReviewsContentSection({ section, ctx }: SectionProps) {
       className={`${SECTION_SCROLL_MARGIN} ${isHome(ctx) ? 'py-20 lg:py-28' : 'border-t border-white/[0.07] py-16 lg:py-24'}`}
     >
       <ReviewsSection
+        initialData={ctx.reviews}
         labels={{
           heading: heading || siteCopy(site, 'reviews.heading', 'Google reviews'),
           unavailable: siteCopy(site, 'reviews.unavailable', 'Reviews could not be loaded here.'),
