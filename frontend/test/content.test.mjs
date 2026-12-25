@@ -288,28 +288,42 @@ test('publishing refreshes affected pages, shared layouts, and sitemap membershi
 
 test('cached and uncached booking settings use the same normalization and distinct fetch policies', async () => {
   const requests = [];
+  const cachePolicies = [];
   const logs = [];
   let fail = false;
-  const booking = loadModule('../src/lib/server/booking-settings-api.ts', {
+  const fetch = async (...args) => {
+    requests.push(args);
+    if (fail) throw new Error('offline');
+    return Response.json({ depositAmount: 12.345 });
+  };
+  const shared = {
     'server-only': {},
     '../backend-api': { buildBackendApiUrl: (path) => `https://backend.example/api${path}` },
     '../fetch-with-timeout': { createTimeoutSignal: () => new AbortController().signal },
+  };
+  const booking = loadModule('../src/lib/server/booking-settings-api.ts', {
+    ...shared,
     '../booking-settings': loadModule('../src/lib/booking-settings.ts'),
+    react: { cache: (read) => read },
     './admin-auth': {},
+    './cached-backend': loadModule('../src/lib/server/cached-backend.ts', {
+      ...shared,
+      'next/cache': {
+        unstable_cache: (read, _key, policy) => () => {
+          cachePolicies.push(policy);
+          return read();
+        },
+      },
+    }, { fetch }),
   }, {
-    fetch: async (...args) => {
-      requests.push(args);
-      if (fail) throw new Error('offline');
-      return Response.json({ depositAmount: 12.345 });
-    },
+    fetch,
     console: { error: (...args) => logs.push(args) },
   });
   assert.deepEqual(await booking.fetchPublicBookingSettings(), { depositAmount: 12.35 });
   assert.deepEqual(await booking.fetchCachedBookingSettings(), { depositAmount: 12.35 });
   assert.equal(requests[0][1].cache, 'no-store');
   assert.equal(requests[0][1].next, undefined);
-  assert.deepEqual(requests[1][1].next, { revalidate: 300, tags: ['booking-settings'] });
-  assert.equal(requests[1][1].cache, undefined);
+  assert.deepEqual(cachePolicies, [{ revalidate: 300, tags: ['booking-settings'] }]);
   fail = true;
   assert.deepEqual(await booking.fetchPublicBookingSettings(), { depositAmount: 0 });
   assert.deepEqual(await booking.fetchCachedBookingSettings(), { depositAmount: 0 });
