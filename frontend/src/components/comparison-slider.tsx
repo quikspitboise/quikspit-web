@@ -14,6 +14,8 @@ type ComparisonSliderProps = {
 	sizes?: string
 	/** Load eagerly; set for above-the-fold instances. */
 	priority?: boolean
+	/** Called when the before image, requested last, has loaded. */
+	onLoad?: () => void
 }
 
 function clampPosition(value: number) {
@@ -30,6 +32,7 @@ export function ComparisonSlider({
 	imageFit = 'cover',
 	sizes = '(max-width: 640px) 100vw, 50vw',
 	priority = false,
+	onLoad,
 }: ComparisonSliderProps) {
 	const [position, setPosition] = useState<number>(() => clampPosition(initialPosition))
 	const clipStyle = useMemo(() => ({ clipPath: `polygon(0 0, ${position}% 0, ${position}% 100%, 0 100%)` }), [position])
@@ -43,11 +46,11 @@ export function ComparisonSlider({
 	return (
 		<div className={`group relative w-full aspect-4/3 rounded-xl overflow-hidden bg-brand-charcoal-light has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-red-500 ${className}`.trim()}>
 			{/* After image as base layer */}
-			<CldImage src={afterUrl} alt={altAfter} fill sizes={sizes} format="auto" quality="auto" className={imageClassName} priority={priority} />
+			<CldImage src={afterUrl} alt={altAfter} fill sizes={sizes} format="auto" quality="auto" className={imageClassName} priority={priority} fetchPriority={priority ? 'high' : undefined} />
 
 			{/* Before image clipped to position (keeps full size, clips using CSS) */}
 			<div className="absolute inset-0 pointer-events-none" style={clipStyle} aria-hidden>
-				<CldImage src={beforeUrl} alt={altBefore} fill sizes={sizes} format="auto" quality="auto" className={imageClassName} priority={priority} />
+				<CldImage src={beforeUrl} alt={altBefore} fill sizes={sizes} format="auto" quality="auto" className={imageClassName} priority={priority} fetchPriority={priority ? 'high' : undefined} onLoad={onLoad} />
 			</div>
 
 			{/* Divider + handle */}
