@@ -212,6 +212,20 @@ describe('CSRF policy over HTTP', () => {
     expect(contact.saveContactForm).toHaveBeenCalledTimes(1);
   });
 
+  it('answers a contact photo of an unsupported type with a client error', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/contact')
+      .set('Origin', origin)
+      .field('name', 'Local Customer')
+      .field('email', 'customer@example.com')
+      .field('message', 'Local integration test')
+      .attach('image', Buffer.from('photo'), 'photo.webp')
+      .expect(400);
+    expect(response.body.message).toBe(
+      'Only JPG, PNG, and GIF images are allowed',
+    );
+  });
+
   it('applies the public-origin policy through the real booking controller', async () => {
     const payload = {
       customerName: 'Local Customer',

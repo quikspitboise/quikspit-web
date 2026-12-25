@@ -34,7 +34,12 @@ export class ContactController {
       fileFilter: (req, file, callback) => {
         // Basic extension check (magic byte check happens after upload)
         if (!file.originalname.match(/\.(jpg|jpeg|png|gif)$/i)) {
-          return callback(new Error('Only image files are allowed!'), false);
+          return callback(
+            new BadRequestException(
+              'Only JPG, PNG, and GIF images are allowed',
+            ),
+            false,
+          );
         }
         callback(null, true);
       },
