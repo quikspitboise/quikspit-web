@@ -186,6 +186,19 @@ describe('ReviewsService', () => {
       await expect(service.getReviews()).resolves.toEqual(stale);
     });
 
+    it('keeps it when the place details have no result', async () => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: 'ZERO_RESULTS' }),
+      } as Response);
+      const sharedCache = createSharedCache(8 * DAY_MS);
+      const service = createServiceWith(sharedCache);
+
+      await expect(service.getReviews()).resolves.toEqual(stale);
+      expect(sharedCache.complete).not.toHaveBeenCalled();
+      expect(sharedCache.fail).toHaveBeenCalledTimes(1);
+    });
+
     it('waits for the refresh when the value is over seven days old', async () => {
       fetchMock.mockResolvedValue(details);
       const service = createServiceWith(createSharedCache(8 * DAY_MS));
