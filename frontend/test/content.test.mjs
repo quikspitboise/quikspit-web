@@ -291,10 +291,11 @@ test('cached and uncached booking settings use the same normalization and distin
   const cachePolicies = [];
   const logs = [];
   let fail = false;
+  let payload = { depositAmount: 12.345 };
   const fetch = async (...args) => {
     requests.push(args);
     if (fail) throw new Error('offline');
-    return Response.json({ depositAmount: 12.345 });
+    return Response.json(payload);
   };
   const shared = {
     'server-only': {},
@@ -324,6 +325,11 @@ test('cached and uncached booking settings use the same normalization and distin
   assert.equal(requests[0][1].cache, 'no-store');
   assert.equal(requests[0][1].next, undefined);
   assert.deepEqual(cachePolicies, [{ revalidate: 300, tags: ['booking-settings'] }]);
+  // Unexpected payloads reject inside the cache, so a $0 deposit is never stored.
+  for (payload of [{ maintenance: true }, { depositAmount: null }, null]) {
+    assert.deepEqual(await booking.fetchCachedBookingSettings(), { depositAmount: 0 });
+    assert.match(String(logs.pop()?.[1]), /Invalid booking settings payload/);
+  }
   fail = true;
   assert.deepEqual(await booking.fetchPublicBookingSettings(), { depositAmount: 0 });
   assert.deepEqual(await booking.fetchCachedBookingSettings(), { depositAmount: 0 });
