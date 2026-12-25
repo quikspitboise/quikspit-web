@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 // Pass the traced driver directly: TypeORM's dynamic lookup cannot resolve pg
 // reliably from a pnpm workspace packaged as a Vercel function.
 import pg from 'pg';
+import { DatabaseClient } from './database.client';
 
 function parseBooleanEnv(value: string | undefined): boolean | undefined {
   if (value === undefined) {
@@ -54,6 +55,7 @@ function getPoolingOptions() {
     poolSize: process.env.VERCEL ? 2 : 5,
     connectTimeoutMS: 5000,
     extra: {
+      Client: DatabaseClient,
       connectionTimeoutMillis: 5000,
       query_timeout: 5000,
       statement_timeout: 5000,

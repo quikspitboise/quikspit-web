@@ -10,6 +10,8 @@ export interface CloudinaryUploadOptions {
   publicId?: string;
   resourceType?: 'image' | 'video' | 'raw' | 'auto';
   transformation?: Record<string, unknown>[];
+  /** Give up after this long without network activity. The SDK default is 60 s. */
+  timeoutMs?: number;
 }
 
 export interface CloudinaryUploadResult {
@@ -39,6 +41,7 @@ export class CloudinaryService {
       publicId,
       resourceType = 'auto',
       transformation,
+      timeoutMs,
     } = options;
 
     return new Promise((resolve, reject) => {
@@ -53,6 +56,10 @@ export class CloudinaryService {
 
       if (transformation) {
         uploadOptions.transformation = transformation;
+      }
+
+      if (timeoutMs) {
+        uploadOptions.timeout = timeoutMs;
       }
 
       const uploadStream = cloudinary.uploader.upload_stream(
