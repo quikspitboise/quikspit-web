@@ -18,6 +18,7 @@ function fixture({ authenticated = true, upstream = async () => new Response('{}
   const logs = [];
   const modules = {
     'server-only': {},
+    react: { cache: (read) => read },
     'next/server': { NextResponse },
     '@/data/gallery': { GALLERY_ITEMS: [] },
     '../backend-api': { buildBackendApiUrl: (path) => `https://backend.example/api${path}` },
@@ -25,6 +26,7 @@ function fixture({ authenticated = true, upstream = async () => new Response('{}
     './admin-auth': {
       getAdminApiAuth: async () => authenticated ? { userId: 'test-admin', token: 'test-token' } : null,
     },
+    './cached-backend': {},
   };
   const exports = {};
   new Function('require', 'exports', 'fetch', 'console', outputText)(

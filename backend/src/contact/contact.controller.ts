@@ -72,11 +72,12 @@ export class ContactController {
       this.logger.log('No image file uploaded');
     }
 
-    // Process the contact form
-    const result = await this.contactService.saveContactForm(contactData, file);
-
-    // Send email notification
-    await this.contactService.sendContactEmail(contactData, file);
+    // The email carries the photo itself, so it must not wait for the Cloudinary
+    // copy: if that hangs, the function can be stopped before the email is sent.
+    const [result] = await Promise.all([
+      this.contactService.saveContactForm(contactData, file),
+      this.contactService.sendContactEmail(contactData, file),
+    ]);
 
     return {
       success: true,
