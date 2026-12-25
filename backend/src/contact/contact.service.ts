@@ -33,6 +33,8 @@ export class ContactService {
             folder: 'quickspit/uploads',
             publicId: `contact-${Date.now()}`,
             resourceType: 'image',
+            // The browser gives up on the form after 30 s.
+            timeoutMs: 10_000,
           },
         );
         imageUrl = uploadResult.secureUrl;

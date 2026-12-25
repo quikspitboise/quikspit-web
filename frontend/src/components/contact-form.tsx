@@ -66,6 +66,14 @@ export function ContactForm({ copy }: { copy?: Record<string, unknown> }) {
   const formRef = useRef<HTMLFormElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const submittingRef = useRef(false)
+  const wokenRef = useRef(false)
+
+  // The backend can take seconds to start, so wake it while the visitor types.
+  const wakeBackend = () => {
+    if (wokenRef.current) return
+    wokenRef.current = true
+    fetch(buildBackendApiUrl('/health'), { cache: 'no-store', signal: createTimeoutSignal() }).catch(() => undefined)
+  }
 
   const validateEmail = (email: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -217,6 +225,7 @@ export function ContactForm({ copy }: { copy?: Record<string, unknown> }) {
       )}
       <form
         ref={formRef}
+        onFocusCapture={wakeBackend}
         className="space-y-6"
         onSubmit={handleSubmit}
         encType="multipart/form-data"
