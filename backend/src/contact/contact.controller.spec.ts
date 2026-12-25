@@ -31,4 +31,22 @@ describe('ContactController', () => {
   it('should be defined', () => {
     expect(controller).toBeDefined();
   });
+
+  it('sends the email without waiting for the photo upload', async () => {
+    let finishUpload!: (record: object) => void;
+    contactServiceMock.saveContactForm.mockReturnValue(
+      new Promise((resolve) => {
+        finishUpload = resolve;
+      }),
+    );
+    contactServiceMock.sendContactEmail.mockResolvedValue(undefined);
+    const contact = { name: 'A', email: 'a@example.com', message: 'Hello' };
+
+    const response = controller.submitContactForm(contact);
+    await vi.waitFor(() =>
+      expect(contactServiceMock.sendContactEmail).toHaveBeenCalled(),
+    );
+    finishUpload({ id: '1' });
+    await expect(response).resolves.toMatchObject({ data: { id: '1' } });
+  });
 });
